@@ -33,7 +33,8 @@ class WiringTests(unittest.TestCase):
         pkgbuild = (PKG / "PKGBUILD.in").read_text()
         script = (ROOT / "scripts/build-kytyps5-native-git-package.sh").read_text()
         sources = re.search(r"source=\((.*?)\)", pkgbuild, re.S).group(1)
-        local = re.findall(r"'([^']+)'", sources)
+        # Files of the package's own folder; downloads (name::url) are not.
+        local = [n for n in re.findall(r"'([^']+)'", sources) if "://" not in n]
         self.assertTrue(local)
         for name in local + ["kytyps5-native-git.install"]:
             with self.subTest(name=name):
