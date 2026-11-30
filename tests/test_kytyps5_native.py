@@ -236,11 +236,14 @@ class SteamSyncTests(unittest.TestCase):
         _png(sce / "icon0.png", 16, 16)
         return self.games / folder
 
-    def sync(self, *args):
+    def sync(self, *args, runner=None):
         env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:{os.environ['PATH']}")
         env.pop("STEAM_PATH", None)
+        # --no-self: the "Sync PS5 games" shortcut of its own is left out (one test turns it on).
+        own = [] if "--self" in args else ["--no-self"]
+        args = [a for a in args if a != "--self"]
         return subprocess.run(["python3", str(self.TOOL), str(self.games), "--runner",
-                               str(self.runner), *args], env=env, text=True,
+                               str(runner or self.runner), *own, *args], env=env, text=True,
                               capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
 
     def shortcuts(self):
@@ -324,6 +327,42 @@ class SteamSyncTests(unittest.TestCase):
         self.sync()
         self.assertEqual(addcont.read_text().count("GHOST2BASE000000"), 1)
         self.assertFalse((self.home / ".config/KytyPS5-Native/addcont/PPSA00001").exists())
+
+    def test_its_own_shortcut_comes_without_no_self(self):
+        r = self.sync("--self")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        _, entries = self.shortcuts()
+        self.assertEqual([e["appname"] for e in entries.values()],
+                         ["Some Game", "First Game (PS5)", "Sync PS5 games"])
+
+    def test_an_appimage_runner_takes_over_the_shortcuts_with_update_runner(self):
+        self.sync()
+        appimage = self.tmp / "KytyPS5-Native-x86_64.AppImage"
+        appimage.write_text("#!/bin/sh\n")
+        # Without --update-runner the shortcut is known (not added again) and keeps its runner.
+        r = self.sync(runner=appimage)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        _, entries = self.shortcuts()
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries["1"]["exe"], f'"{self.runner}"')
+        r = self.sync("--update-runner", runner=appimage)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        _, entries = self.shortcuts()
+        self.assertEqual(entries["1"]["exe"], f'"{appimage}"')
+        game = str(self.games / "PPSA00001-app0")
+        self.assertEqual(entries["1"]["LaunchOptions"], f'"{game}"')
+        # A moved AppImage: the shortcuts follow it, and a gone game goes with --prune.
+        moved = self.tmp / "Applications" / "KytyPS5-Native.AppImage"
+        moved.parent.mkdir()
+        appimage.rename(moved)
+        self.add_game("PPSA00002-app0", "Second Game")
+        import shutil
+        shutil.rmtree(self.games / "PPSA00001-app0")
+        r = self.sync("--update-runner", "--prune", runner=moved)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        _, entries = self.shortcuts()
+        self.assertEqual([(e["appname"], e["exe"]) for e in entries.values()],
+                         [("Some Game", '"/usr/bin/true"'), ("Second Game (PS5)", f'"{moved}"')])
 
     def test_the_default_folder_is_games_ps5(self):
         r = subprocess.run(["python3", str(self.TOOL), "--help"], text=True, capture_output=True)

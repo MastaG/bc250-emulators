@@ -36,6 +36,10 @@ Examples:
   kytyps5-steam-sync --yes              stop and restart Steam without asking
   kytyps5-steam-sync --art-only         only re-copy artwork from the game folders
 
+The AppImage runs this script for "KytyPS5-Native.AppImage --add-shortcuts <folder> [--prune]",
+with itself as the runner (--runner <the AppImage> --update-runner --no-self --collection KytyPS5):
+its shortcuts start "<the AppImage>" "<game folder>", and a shortcut of the package moves over to it.
+
 A game that hangs without its add-on licences gets them registered: for a
 folder whose name has a title id in ADDCONT (Ghost of Yotei, PPSA26344), the
 labels are added to ~/.config/KytyPS5-Native/addcont/<title id>, which
@@ -78,7 +82,9 @@ STEAM_UNIT = 'steam-launcher.service'
 RUNNER_NAMES = ('kytyps5-run', 'kytyps5-run.sh')
 ART_NAMES = ('%s.png', '%s_hero.png', '%s_icon.png', '%sp.png')
 # Kyty's own read-only ZArchive reader (in the same package), for the title and the pictures of a .zar game.
-GAMEFS = '/usr/lib/kytyps5-native/tools/upscaler-scan/kyty_upscaler_scan/gamefs.py'
+# KYTYPS5_GAMEFS points at another copy (the AppImage passes its own).
+GAMEFS = (os.environ.get('KYTYPS5_GAMEFS')
+          or '/usr/lib/kytyps5-native/tools/upscaler-scan/kyty_upscaler_scan/gamefs.py')
 META_RE = re.compile(r'(?i)^(param\.json|(icon0|pic0|pic1|pic2)\.(png|jpg|jpeg|webp|dds))$')
 # Add-on labels a game cannot start without (it waits on the loading screen
 # forever). Ghost of Yotei 02.002.000: the 15 catalogue labels the beta fork's
@@ -1227,8 +1233,16 @@ def entry_appid(entry):
     return int(entry.get('appid', 0)) & 0xffffffff
 
 
+# Runners besides RUNNER_NAMES: the --runner of this run (main adds it).
+EXTRA_RUNNERS = set()
+
+
 def is_kyty_entry(entry):
-    return os.path.basename(unquote(entry.get('exe', ''))) in RUNNER_NAMES
+    """A shortcut that starts a game through kytyps5-run, the --runner given, or a KytyPS5 AppImage."""
+    name = os.path.basename(unquote(entry.get('exe', '')))
+    low = name.lower()
+    return (name in RUNNER_NAMES or name in EXTRA_RUNNERS
+            or (low.endswith('.appimage') and 'kyty' in low))
 
 
 def entry_game_path(entry):
@@ -1398,6 +1412,11 @@ def main(argv=None):
     ap.add_argument('--collection', default=COLLECTION,
                     help='Steam collection with all KytyPS5 shortcuts (default %r)' % COLLECTION)
     ap.add_argument('--no-collection', action='store_true', help='leave Steam collections alone')
+    ap.add_argument('--update-runner', action='store_true',
+                    help='point the existing shortcuts of this folder at --runner as well (after the '
+                         'runner moved, or from the package to the AppImage)')
+    ap.add_argument('--no-self', action='store_true',
+                    help='never add the %r shortcut (the AppImage has none)' % SELF_NAME)
     ap.add_argument('--add-self', action='store_true',
                     help='only add (or repair) the %r shortcut that runs this script from Steam' % SELF_NAME)
     ap.add_argument(SELF_OPTION, dest='from_steam', action='store_true', help=argparse.SUPPRESS)
@@ -1422,6 +1441,7 @@ def main(argv=None):
     runner = args.runner if os.path.isabs(args.runner) else shutil.which(args.runner)
     if not runner or not os.path.exists(runner):
         raise SystemExit('%s not found (install kytyps5-native-git, or pass --runner)' % args.runner)
+    EXTRA_RUNNERS.add(os.path.basename(runner))
 
     try:
         user, vdf_path = find_shortcuts_vdf(args.steam_user, create=not (args.dry_run or args.list))
@@ -1450,7 +1470,8 @@ def main(argv=None):
                     None)
     if self_idx is not None and not os.path.exists(self_marker(SELF_TOOL, account)) and not (args.dry_run or args.list):
         self_mark(SELF_TOOL, account)
-    self_want = args.add_self or (self_idx is None and not os.path.exists(self_marker(SELF_TOOL, account)))
+    self_want = args.add_self or (self_idx is None and not args.no_self
+                                  and not os.path.exists(self_marker(SELF_TOOL, account)))
     self_set = self_fields(SELF_TOOL, SELF_NAME)
     need_self = self_want and (self_idx is None or
                                any(entries[self_idx].get(k) != v for k, v in self_set.items()))
@@ -1583,7 +1604,7 @@ def main(argv=None):
 
     drop_ids = {entry_appid(e) for _, e in remove}
     keep_ids = [entry_appid(e) for _, e in kyty if entry_appid(e) not in drop_ids]
-    if self_idx is not None:
+    if self_idx is not None and not args.no_self:
         keep_ids.append(entry_appid(entries[self_idx]))
     need_coll = False
     if coll is not None and not args.art_only:
@@ -1622,9 +1643,19 @@ def main(argv=None):
         if want != (e.get('LaunchOptions', '') or ''):
             addcont_fixes.append((idx, e, want))
 
+    # --update-runner: shortcuts of this folder that start through another runner (an older AppImage
+    # path, or the package's kytyps5-run) start through this one.
+    runner_fixes = []
+    if args.update_runner:
+        for g in known:
+            idx, e = by_path[g.path][0]
+            if e.get('exe') != quote(runner):
+                runner_fixes.append((idx, e))
+
     # Without --add-self the own shortcut doesn't stop Steam by itself: it comes with the next change.
-    need_self = need_self and (args.add_self or bool(todo or remove or icon_fixes or moves or addcont_fixes) or not steam_is_running())
-    need_list = (bool(todo or remove or icon_fixes or moves or addcont_fixes) and not args.art_only) or need_self
+    changes = bool(todo or remove or icon_fixes or moves or addcont_fixes or runner_fixes)
+    need_self = need_self and (args.add_self or changes or not steam_is_running())
+    need_list = (changes and not args.art_only) or need_self
     need_coll = need_coll or (need_self and coll is not None)
     if args.no_art and not need_list and not need_coll:
         print('\nnothing to do (--no-art, and nothing to add or remove)')
@@ -1646,6 +1677,8 @@ def main(argv=None):
             print('  > slot %s %r -> %s' % (idx, e.get('appname'), with_addcont(moved_options(e, g), g)))
         for idx, e, want in addcont_fixes:
             print('  a slot %s %r -> %s' % (idx, e.get('appname'), want))
+        for idx, e in runner_fixes:
+            print('  r slot %s %r -> %s' % (idx, e.get('appname'), quote(runner)))
         if need_self:
             print('  %s %r  %s %s' % ('*' if self_idx is not None else '+', SELF_NAME,
                                      self_set['exe'], SELF_OPTION))
@@ -1695,6 +1728,9 @@ def main(argv=None):
             for idx, e, want in addcont_fixes:
                 e['LaunchOptions'] = want
                 print('  a %-32s %s' % (e.get('appname', '')[:32], want))
+            for idx, e in runner_fixes:
+                e['exe'] = quote(runner)
+                print('  r %-32s %s' % (e.get('appname', '')[:32], quote(runner)))
             for g in todo:
                 lo = with_addcont(quote(g.dir) + (' --keep-steam' if args.keep_steam else ''), g)
                 appid = appid_for(g.appname(args.name_suffix), quote(runner), quote(g.dir),

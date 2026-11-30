@@ -412,6 +412,12 @@ kytyps5-steam-sync --dry-run        # show what it would do, change nothing
 kytyps5-steam-sync --prune          # also remove shortcuts of games you deleted, without asking
 ```
 
+The [KytyPS5-Native AppImage](https://github.com/MastaG/KytyPS5-Native/releases/latest) carries this script too:
+`KytyPS5-Native-x86_64.AppImage --add-shortcuts ~/Games/PS5 [--prune]` runs it with the AppImage as the runner
+(`--runner <AppImage> --update-runner --no-self --collection KytyPS5`). `--update-runner` points the folder's
+existing shortcuts at that runner (so they follow the AppImage to a new path, or move from `kytyps5-run` to it);
+`--no-self` leaves out the "Sync PS5 games" shortcut.
+
 Each shortcut gets the game's own name from `sce_sys/param.json` with ` (PS5)`
 behind it, and the game's own pictures as Steam artwork: `pic0` as the library
 banner and background, `icon0` as the icon and the cover (PS5 `.dds` pictures
