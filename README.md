@@ -303,6 +303,18 @@ sudo sed -i -e 's| ttm.pages_limit=3670016||' \
 sudo limine-mkinitcpio
 ```
 
+
+**If you swap through zswap** (instead of zram), turn its shrinker off as well. With it on, zswap
+writes cold pages to the swap device in the background, and the emulator's
+threads then wait on the disk for them while a game streams its assets:
+
+```bash
+echo 'w /sys/module/zswap/parameters/shrinker_enabled - - - - N' | sudo tee /etc/tmpfiles.d/kytyps5-zswap.conf
+sudo systemd-tmpfiles --create /etc/tmpfiles.d/kytyps5-zswap.conf   # now; the file applies it at every boot
+```
+
+The AppImage's `--install-helper` does the same.
+
 ### 2. The GPU helper and the `render` group
 
 `kyty-lodhw` is a small helper that runs as root and does what the PS5's kernel
