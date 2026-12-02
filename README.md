@@ -486,6 +486,7 @@ These go in the per-game env file (`~/.config/KytyPS5-Native/env/<title id>`, on
 | `KYTY_NATIVE_GPU_KERNEL_PRT_REMAINDER=0\|1` | auto | Whether the kernel keeps partial-unmap remainders (0033), so Kyty can stop pre-splitting PRT mappings. Unset, Kyty reads `amdgpu.bc250_prt_remainder`; `1` assumes it, for tests; `0` always pre-splits. |
 | `KYTY_AMM_UNBIND_BATCH=0` | on | Turns off batched unbinding of adjacent guest ranges. With it on and kernel 0035, a 54,211-range unmap during a loading screen takes ~120 ms instead of ~1.1 s. |
 | `KYTY_ACM_ASYNC=1` | off | Runs the title's convolution reverb (libSceAcm) on its own thread (`kyty-acm`), as the PS5 runs it on its audio DSP. |
+| `KYTY_ACM_TWO_LEVEL=0` | on | Goes back to convolving every filter block by block. By default, filters of 24 blocks or more run their tail in 4-block partitions: the same output, and about 60% less CPU for the reverb (20% → 8.5% of a core in a test scene). |
 
 **Measurement:**
 
