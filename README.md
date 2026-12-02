@@ -471,6 +471,43 @@ other options.
   for the Steam account that logged in last, before Steam starts (Gaming Mode and desktop alike). It leaves
   Steam alone when Steam is already running.
 
+#### Performance and diagnostic switches (bc250 branch)
+
+These go in the per-game env file (`~/.config/KytyPS5-Native/env/<title id>`, one `NAME=value` per line).
+
+**Everyday switches:**
+
+| Switch | Default | What it does |
+|---|---|---|
+| `KYTYPS5_LOG=0` | on | Drops Kyty's own log output, and with it the GEM lock statistics and the page-table journal, which cost time. The log keeps the start and exit lines. |
+| `KYTY_FLIP_RATE=0\|1\|2` | the title's | Flips at every vblank, every second (30 fps at 60 Hz) or every third, whatever the title asks. `1` played smoother than uncapped in a streaming open-world title. |
+| `KYTY_NATIVE_GPU_VA_DEFER=1` | title default | Mapping calls return at once; the page-table wait moves to the next GPU submission. |
+| `KYTY_NATIVE_GPU_VA_BATCH=1` | off | A batch of sparse-tile commits pays one TLB flush (needs kernel patch 0032). |
+| `KYTY_NATIVE_GPU_KERNEL_PRT_REMAINDER=0\|1` | auto | Whether the kernel keeps partial-unmap remainders (0033), so Kyty can stop pre-splitting PRT mappings. Unset, Kyty reads `amdgpu.bc250_prt_remainder`; `1` assumes it, for tests; `0` always pre-splits. |
+| `KYTY_AMM_UNBIND_BATCH=0` | on | Turns off batched unbinding of adjacent guest ranges. With it on and kernel 0035, a 54,211-range unmap during a loading screen takes ~120 ms instead of ~1.1 s. |
+| `KYTY_ACM_ASYNC=1` | off | Runs the title's convolution reverb (libSceAcm) on its own thread (`kyty-acm`), as the PS5 runs it on its audio DSP. |
+
+**Measurement:**
+
+| Switch | What it records |
+|---|---|
+| `KYTY_NATIVE_GPU_FLIP_TRACE=1\|gpu` | `flips.csv` in the game's data folder: one line per flip. With `gpu` it also takes GPU clocks around every graphics buffer: time inside the title's buffers, their GPU waits, and the graphics ring's idle time split by what the next buffer was still waiting for (`idle_game/queue/translate/post/pump/flush/kernel_ms`). It writes `flipwaits.txt` too. Costs some CPU; for measuring only. |
+| `KYTY_NATIVE_GPU_FLIP_STATS=1` | Per-flip statistics in the log: buffers per flip, held pieces, stream chunks. |
+
+**Experiments, off by default.** None of these helped a streaming open-world title (PPSA38500) on our board; they
+are kept for other games and for measuring:
+
+| Switch | What it does | Result there |
+|---|---|---|
+| `KYTY_ACM_BYPASS=1` | Runs no convolution reverb; the reverb is silent. Diagnostic only. | −0.7 of the 11.5 busy cores in a dense scene; the frame-rate effect is not clear yet |
+| `KYTY_NATIVE_GPU_FLUSH_FIRST=1` | Hands each translated chunk to the GPU before translating the compute buffers behind it | No change |
+| `KYTY_NATIVE_GPU_FLUSH_EACH=1` | Hands each buffer to the GPU as soon as it is translated, instead of once per round | GPU waited less on Kyty, but the time moved into the game's own waits; no change in fps |
+| `KYTY_NATIVE_GPU_PREP_THREAD=1` | A thread inlines and scans graphics buffers ahead of the translator | Worse, and one GPU hang |
+| `KYTY_NATIVE_GPU_PRETOUCH=1` (`_KB=64`) | A thread pre-faults freshly mapped GPU memory views | 47% fewer page faults on game threads; no felt difference |
+| `KYTY_NATIVE_GPU_KFD_PRIORITY=0-15` | Pipe priority of the title's compute queues (default 0, as on the PS5) | 15: no change |
+| `KYTY_THREAD_RT=1` | The title's threads run real-time on 13 CPUs, Kyty's own threads on the rest | No gain |
+| `amdgpu.bc250_fault_prefault` (kernel 0034, writable at runtime in `/sys/module/amdgpu/parameters/`) | Pages mapped per CPU fault on a GPU buffer (default 16) | 256 and 512 felt the same as 16. 512 crashes that title at startup about half the time, so keep 16 |
+
 ## Building locally
 
 ```sh
