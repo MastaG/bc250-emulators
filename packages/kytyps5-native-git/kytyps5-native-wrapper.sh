@@ -8,6 +8,12 @@
 src=/usr/lib/kytyps5-native
 dst=${XDG_DATA_HOME:-$HOME/.local/share}/KytyPS5-Native/package
 want=$(cat "$src/VERSION") || exit 1
+# HLX DLSS, once per PC: HelixSR's own setup builds its network here from NVIDIA's DLL (it asks before the download).
+if [ "${1:-}" = --setup-helix-dlss ]; then
+	shift
+	[ -x "$src/kytyps5-setup-helix-dlss.sh" ] || { echo "this kytyps5-native-git build has no DLSS setup yet: update it" >&2; exit 1; }
+	exec "$src/kytyps5-setup-helix-dlss.sh" "$@"
+fi
 if [ "$(cat "$dst/VERSION" 2>/dev/null)" != "$want" ]; then
 	mkdir -p "$dst" || exit 1
 	# --remove-destination: a copy still running (another game) keeps its old

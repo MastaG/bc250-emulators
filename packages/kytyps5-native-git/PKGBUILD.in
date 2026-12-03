@@ -169,6 +169,10 @@ package() {
     install -d "$dest"
     install -m755 "$staged/kyty_launcher" "$staged/kyty_emulator" "$staged/kyty-lodhw" \
         "$staged/kytyps5-run.sh" "$dest/"
+    # HLX DLSS's one-time setup (kytyps5-native --setup-helix-dlss), in the fork since 2026-12-03
+    if [ -f "$staged/kytyps5-setup-helix-dlss.sh" ]; then
+        install -m755 "$staged/kytyps5-setup-helix-dlss.sh" "$dest/"
+    fi
     cp -r --no-preserve=ownership "$staged/assets" "$dest/"
     install -Dm755 "$_name/beta/hlx-helper/hlx_server.exe.so" "$dest/hlx/hlx_server.exe.so"
     # PS Patch System files: VI-Patch's file for game version 01.002.001 (the
