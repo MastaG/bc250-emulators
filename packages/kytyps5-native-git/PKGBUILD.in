@@ -33,7 +33,7 @@
 #   network comes from the helixsr package (the official HelixSR release,
 #   unmodified) and Proton 11.0 runs it; kytyps5-run sets them up per user.
 # - PS Patch System files, preinstalled in /usr/share/kytyps5-native/patches:
-#   PPSA38500's is ZiZc3's VI-Patch (github.com/ZiZc3/VI-Patch, release v1.7
+#   ZiZc3's VI-Patch (github.com/ZiZc3/VI-Patch, release v1.7
 #   pinned, its 01.002.001 file). kytyps5-run copies one file per title, so
 #   deFIATer's merged pack (github.com/deFIATer/ps-patch-miami-complete-edition,
 #   main at build time) only goes into the docs for whoever prefers it.
@@ -184,7 +184,9 @@ package() {
     # PS Patch System files: VI-Patch's file for game version 01.002.001 (the
     # release zip has one folder per version). deFIATer's merged pack and its
     # README with the credits go into the docs as the alternative.
-    install -Dm644 01.002.001/PPSA38500.xml "$pkgdir/usr/share/$_name/patches/PPSA38500.xml"
+    for f in 01.002.001/*.xml; do
+        install -Dm644 "$f" "$pkgdir/usr/share/$_name/patches/${f##*/}"
+    done
     install -d "$pkgdir/usr/share/doc/$pkgname/ps-patch-miami-complete-edition"
     install -m644 ps-patches/*.xml "$pkgdir/usr/share/doc/$pkgname/ps-patch-miami-complete-edition/"
     install -Dm644 ps-patches/README.md "$pkgdir/usr/share/doc/$pkgname/ps-patches.md"

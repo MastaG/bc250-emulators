@@ -137,9 +137,9 @@ through our fork's [`bc250` branch](https://github.com/MastaG/KytyPS5-Native/tre
 the BC-250 beta fork [KytyPS5-Native-beta](https://github.com/dmorazasanchez/KytyPS5-Native-beta)
 (frame generation, title profiles) with superkeka's `dev` merged in, UnicronNL's
 I/O and CPU work, and our read-path changes for games that stream their assets:
-- **`POSIX_FADV_RANDOM`** on the game's files (`KYTY_APR_FADVISE=normal` turns it off);
-- **reads issued ahead in the APR queue** (`KYTY_APR_LOOKAHEAD=0` turns it off);
-- **read-ahead off by default** (`KYTY_APR_READAHEAD_MB=32` turns it on; on the BC-250's PCIe 2.0 x2 M.2 it took bandwidth from the game's own reads).
+- **`POSIX_FADV_RANDOM`** on the game's files by default (`KYTY_APR_FADVISE=normal` turns it off);
+- **reads issued ahead in the APR queue** (`KYTY_APR_LOOKAHEAD=1-3`, off by default, on in the streaming title's defaults);
+- **`.zar` games read per block on worker threads, kernel read-ahead off** (`KYTY_ZAR_READAHEAD=1` turns it on; on the BC-250's PCIe 2.0 x2 M.2 it took bandwidth from the game's own reads), and KYL4 archives with LZ4 blocks (Cralant's work) that decompress faster: `kyl4conv in.zar out.zar` converts one.
 
 PS5 games, with their GPU work running natively on the BC-250's PS5 APU (gfx1013).
 It is built from the newest commit of that branch and rebuilt whenever it moves
@@ -161,11 +161,12 @@ Where everything is:
 
 | Path | What |
 |---|---|
-| `/usr/lib/kytyps5-native/` | The program, read-only: `kyty_launcher`, `kyty_emulator`, `kytyps5-run.sh`, `kyty-lodhw`, `assets/`, `VERSION` |
+| `/usr/lib/kytyps5-native/` | The program, read-only: `kyty_launcher`, `kyty_emulator`, `kytyps5-run.sh`, `kyty-lodhw`, `kyl4conv`, `assets/`, `VERSION` |
+| `/usr/bin/kyl4conv` | Converts a zstd `.zar` into KYL4 (LZ4 blocks, about 12% bigger, faster to read): `kyl4conv in.zar out.zar [hc_level] [threads]` |
 | `/usr/bin/kytyps5-native` | Starts the launcher (also in the application menu) |
 | `/usr/bin/kytyps5-run` | Starts a game from a Steam shortcut (step 3) |
 | `/usr/bin/kytyps5-steam-sync` | Adds the games in `~/Games/PS5` to Steam as shortcuts, with their own name and artwork (step 3) |
-| `/usr/share/kytyps5-native/patches/` | Preinstalled PS Patch System files: PPSA38500 gets [ZiZc3's VI-Patch](https://github.com/ZiZc3/VI-Patch) v1.7 (the file for game version 01.002.001). [deFIATer's merged patch pack](https://github.com/deFIATer/ps-patch-miami-complete-edition) is in `/usr/share/doc/kytyps5-native-git/ps-patch-miami-complete-edition/` for whoever prefers it (credits in `/usr/share/doc/kytyps5-native-git/ps-patches.md`); copy it to `~/.config/KytyPS5-Native/patches/` to use it. `kytyps5-run` copies a game's file to `~/.config/KytyPS5-Native/patches/<title id>.xml` on its first start with every patch off; turn them on in the in-game menu. An unedited copy follows later versions, an edited one is kept |
+| `/usr/share/kytyps5-native/patches/` | Preinstalled PS Patch System files: [ZiZc3's VI-Patch](https://github.com/ZiZc3/VI-Patch) v1.7 (its file for game version 01.002.001). [deFIATer's merged patch pack](https://github.com/deFIATer/ps-patch-miami-complete-edition) is in `/usr/share/doc/kytyps5-native-git/ps-patch-miami-complete-edition/` for whoever prefers it (credits in `/usr/share/doc/kytyps5-native-git/ps-patches.md`); copy it to `~/.config/KytyPS5-Native/patches/` to use it. `kytyps5-run` copies a game's file to `~/.config/KytyPS5-Native/patches/<title id>.xml` on its first start with every patch off; turn them on in the in-game menu. An unedited copy follows later versions, an edited one is kept |
 | `/usr/lib/kytyps5-native/hlx/` | The HLX helper (`hlx_server.exe.so`, a Winelib program built with the package) that runs HLX FSR 4 under Proton 11.0 |
 | `/usr/share/helixsr/` | The official [HelixSR](https://github.com/lonewolf0622/HelixSR) release, unmodified (package `helixsr`, a dependency). `kytyps5-run` unpacks its FSR 4 DLL into `~/.local/share/KytyPS5-Native/hlx` (with the helper's Wine prefix, made once) at the first start. Proton 11.0 comes from `proton-cachyos-native-bc250` (the BC-250 repository), or Steam's Proton 11.0. A game with a tested profile (`title-profiles`) then runs with HLX FSR 4 as its title defaults say; without these files it keeps its own upscaler |
 | `~/.local/share/KytyPS5-Native/hlx/dlls/hlx-dlss/` | HLX DLSS (Model E), set up by itself at the first game start: a progress screen shows while HelixSR's own setup downloads NVIDIA's DLSS 310.7.0 DLL from NVIDIA's GitHub and builds the network (about 4 minutes on the BC-250, once), then the game starts. Without internet the screen says so, the game starts with FSR and the next start tries again. The built files stay on your PC. `KYTYPS5_HLX_DLSS_AUTO=0` in a game's env file skips it; `kytyps5-native --setup-helix-dlss` runs it by hand. Log: `~/.local/share/KytyPS5-Native/hlx/logs/helix-dlss-setup.log` |
@@ -346,7 +347,9 @@ To undo: `sudo systemctl disable --now kyty-lodhw.service` and
 
 ### 3. Playing
 
-- **Launcher:** `kytyps5-native`, then add the game's folder.
+- **Launcher:** `kytyps5-native`, then add the game's folder. A game started there gets the same per-game defaults,
+  patch file and HLX setup as from a Steam shortcut (it starts through `kytyps5-run`), with the launcher's own
+  settings. Builds before 2026-12-05 started the emulator directly, without them.
 - **Steam (Gaming Mode):** let `kytyps5-steam-sync` add your games (below), or
   add `/usr/bin/kytyps5-run` as a non-Steam game by hand and give it the game
   folder as launch option: `"/path/to/game"`. Optional: `--keep-steam` after
@@ -393,6 +396,9 @@ To undo: `sudo systemctl disable --now kyty-lodhw.service` and
 
   The game's log (`~/.local/share/KytyPS5-Native/logs/<title id>.log`) shows
   the add-ons passed on each start (`add-ons: ...`).
+- **The touch pad and cursor:** while a game runs, `kyty-lodhw` keeps the DualSense's touch pad from the desktop (the
+  game still reads it), so it does not move a cursor; afterwards it is your mouse again. The mouse cursor is hidden
+  during play (`KYTYPS5_HIDE_CURSOR=0` in the game's env file keeps it).
 - **Upscaler, frame generation and other per-game variables:** the package is
   built with the fork's upscaler and FSR 3 frame generation (also in the
   in-game menu of the HOME button). The runner restarts itself through
@@ -481,9 +487,11 @@ These go in the per-game env file (`~/.config/KytyPS5-Native/env/<title id>`, on
 | Switch | Default | What it does |
 |---|---|---|
 | `KYTYPS5_LOG=0` | on | Drops Kyty's own log output, and with it the GEM lock statistics and the page-table journal, which cost time. The log keeps the start and exit lines. |
-| `KYTY_FLIP_RATE=0\|1\|2` | the title's | Flips at every vblank, every second (30 fps at 60 Hz) or every third, whatever the title asks. `1` played smoother than uncapped in a streaming open-world title. |
+| `KYTY_FLIP_RATE=0\|1\|2` | the title's (1 in the streaming title's defaults) | Flips at every vblank, every second (30 fps at 60 Hz) or every third, whatever the title asks. `1` played smoother than uncapped in a streaming open-world title. The in-game menu's "Flip rate cap" switches between 1 and 0 while the game runs. |
 | `KYTY_NATIVE_GPU_VA_DEFER=1` | title default | Mapping calls return at once; the page-table wait moves to the next GPU submission. |
-| `KYTY_NATIVE_GPU_VA_BATCH=1` | off | A batch of sparse-tile commits pays one TLB flush (needs kernel patch 0032). |
+| `KYTY_NATIVE_GPU_VA_BATCH=1` | off (on in the streaming title's defaults) | A batch of sparse-tile commits pays one TLB flush (needs kernel patch 0032). |
+| `KYTY_NATIVE_GPU_STREAM_REHEAD=1`, `KYTY_NATIVE_GPU_STREAM_SLOT_RELEASE=1`, `KYTY_NATIVE_GPU_STREAM_LIVE_FLUSH=2` | off (on in the streaming title's defaults) | Keep a buffer's GPU work streaming as one job: a new chain after one ended early, IB slots freed as soon as the GPU is past them, and page-table updates made visible to the running job instead of ending it (LIVE_FLUSH needs kernel patch 0036). Fewer frames over 40 ms in the city (12% → 5%). |
+| `KYTY_THREAD_RT=0` | on | Turns off running the title's threads real-time on 13 CPUs (Kyty's own threads on the rest). |
 | `KYTY_NATIVE_GPU_KERNEL_PRT_REMAINDER=0\|1` | auto | Whether the kernel keeps partial-unmap remainders (0033), so Kyty can stop pre-splitting PRT mappings. Unset, Kyty reads `amdgpu.bc250_prt_remainder`; `1` assumes it, for tests; `0` always pre-splits. |
 | `KYTY_AMM_UNBIND_BATCH=0` | on | Turns off batched unbinding of adjacent guest ranges. With it on and kernel 0035, a 54,211-range unmap during a loading screen takes ~120 ms instead of ~1.1 s. |
 | `KYTY_ACM_ASYNC=1` | off | Runs the title's convolution reverb (libSceAcm) on its own thread (`kyty-acm`), as the PS5 runs it on its audio DSP. |
@@ -496,7 +504,7 @@ These go in the per-game env file (`~/.config/KytyPS5-Native/env/<title id>`, on
 | `KYTY_NATIVE_GPU_FLIP_TRACE=1\|gpu` | `flips.csv` in the game's data folder: one line per flip. With `gpu` it also takes GPU clocks around every graphics buffer: time inside the title's buffers, their GPU waits, and the graphics ring's idle time split by what the next buffer was still waiting for (`idle_game/queue/translate/post/pump/flush/kernel_ms`). It writes `flipwaits.txt` too. Costs some CPU; for measuring only. |
 | `KYTY_NATIVE_GPU_FLIP_STATS=1` | Per-flip statistics in the log: buffers per flip, held pieces, stream chunks. |
 
-**Experiments, off by default.** None of these helped a streaming open-world title (PPSA38500) on our board; they
+**Experiments, off by default.** None of these helped a streaming open-world title on our board; they
 are kept for other games and for measuring:
 
 | Switch | What it does | Result there |
@@ -507,7 +515,6 @@ are kept for other games and for measuring:
 | `KYTY_NATIVE_GPU_PREP_THREAD=1` | A thread inlines and scans graphics buffers ahead of the translator | Worse, and one GPU hang |
 | `KYTY_NATIVE_GPU_PRETOUCH=1` (`_KB=64`) | A thread pre-faults freshly mapped GPU memory views | 47% fewer page faults on game threads; no felt difference |
 | `KYTY_NATIVE_GPU_KFD_PRIORITY=0-15` | Pipe priority of the title's compute queues (default 0, as on the PS5) | 15: no change |
-| `KYTY_THREAD_RT=1` | The title's threads run real-time on 13 CPUs, Kyty's own threads on the rest | No gain |
 | `amdgpu.bc250_fault_prefault` (kernel 0034, writable at runtime in `/sys/module/amdgpu/parameters/`) | Pages mapped per CPU fault on a GPU buffer (default 16) | 256 and 512 felt the same as 16. 512 crashes that title at startup about half the time, so keep 16 |
 
 ## Building locally
