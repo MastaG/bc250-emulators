@@ -33,7 +33,7 @@
 #   network comes from the helixsr package (the official HelixSR release,
 #   unmodified) and Proton 11.0 runs it; kytyps5-run sets them up per user.
 # - PS Patch System files, preinstalled in /usr/share/kytyps5-native/patches:
-#   ZiZc3's VI-Patch (github.com/ZiZc3/VI-Patch, release v1.7
+#   ZiZc3's VI-Patch (github.com/ZiZc3/VI-Patch, release v1.9.4
 #   pinned, its 01.002.001 file). kytyps5-run copies one file per title, so
 #   deFIATer's merged pack (github.com/deFIATer/ps-patch-miami-complete-edition,
 #   main at build time) only goes into the docs for whoever prefers it.
@@ -81,7 +81,7 @@ source=("$_name::git+https://github.com/MastaG/KytyPS5-Native.git#commit=@KYTY_C
         'kytyps5-run-env.patch'
         'kytyps5-run-zar-addcont.patch'
         'ps-patches::git+https://github.com/deFIATer/ps-patch-miami-complete-edition.git#branch=main'
-        'vi-patch-v1.7.zip::https://github.com/ZiZc3/VI-Patch/releases/download/v1.7/PPSA38500-XML.zip'
+        'vi-patch-v1.9.4.zip::https://github.com/ZiZc3/VI-Patch/releases/download/v1.9.4/PPSA38500-XML.zip'
         "${_ngx[@]/#/https://raw.githubusercontent.com/NVIDIA/DLSS/$_ngx_commit/include/}")
 sha256sums=('SKIP'
             'SKIP'
@@ -93,7 +93,7 @@ sha256sums=('SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
-            '497963a48bd79918b68c6e40c096cf1abaeafc447f5956a1c197975a6f18b478'
+            'd5d66a471f37e1260322e7ea98b12a51574efb9f0a2909076423e03a26698cc8'
             'dc38e7467cf415379c9d12ae1b6e4a494c453ed92720fb53e92aecb523e7b848'
             'ea23f33497cd274860d1c25a97644fce807dcb0037c594547203343103fad03e'
             '943bc8cc5cdae03b6303016fbad3183636f2335ae27a2d18776798c3b4efabbc'

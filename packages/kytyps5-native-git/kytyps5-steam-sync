@@ -3,8 +3,9 @@
 
 Every subfolder of the games folder (default ~/Games/PS5) is one game, for
 example ~/Games/PS5/PPSA21564-app0, and so is every ZArchive of such a folder
-in it (PPSA21564-app0.zar, made with: zarchive PPSA21564-app0 PPSA21564-app0.zar),
-which Kyty plays without unpacking. The name and the artwork come from the game
+in it (PPSA21564-app0.zar, made with: zarchive PPSA21564-app0 PPSA21564-app0.zar,
+or its LZ4 form PPSA21564-app0.lz4.zar, made from that with kyl4conv), which Kyty
+plays without unpacking. The name and the artwork come from the game
 itself:
 
   name    sce_sys/param.json -> localizedParameters/<lang>/titleName  (+ " (PS5)")
@@ -47,7 +48,8 @@ kytyps5-run passes to the emulator as --addcont. Lines already in that file
 are kept. Add-on packages go in an addcont folder inside the game folder
 (each with its own sce_sys/param.json): kytyps5-run passes that folder as
 --addcont-dir by itself, so the shortcut needs nothing for it. A .zar cannot
-hold such a folder: put it in a folder named as the archive without .zar,
+hold such a folder: put it in a folder named as the archive without .zar
+(or .lz4.zar),
 beside it (PPSA26344-app0/addcont next to PPSA26344-app0.zar), and the
 shortcut gets --addcont-dir=<that addcont folder> (kytyps5-run passes it on);
 the option goes again when that folder does.
@@ -962,7 +964,14 @@ def install_image(src, dst):
 
 
 def is_zar(path):
+    """A ZArchive: a zstd .zar, or a KYL4 .lz4.zar (LZ4 blocks, made by kyl4conv)."""
     return path.lower().endswith('.zar') and os.path.isfile(path)
+
+
+def zar_stem(path):
+    """The archive's path without .zar, or without .lz4.zar for a KYL4 archive (kyl4conv's name)."""
+    low = path.lower()
+    return path[:-8] if low.endswith('.lz4.zar') else path[:-4]
 
 
 def game_present(path):
@@ -998,7 +1007,7 @@ def zar_meta(zar):
     stamp = '%d %d' % (st.st_size, st.st_mtime_ns)
     base = os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache')
     folder = os.path.join(base, 'kytyps5-steam-sync', '%s-%s' % (
-        os.path.basename(real)[:-4], hashlib.md5(real.encode('utf-8', 'surrogateescape')).hexdigest()[:8]))
+        zar_stem(os.path.basename(real)), hashlib.md5(real.encode('utf-8', 'surrogateescape')).hexdigest()[:8]))
     stamp_file = os.path.join(folder, '.stamp')
     try:
         with open(stamp_file) as fh:
@@ -1054,7 +1063,7 @@ class Game(object):
         self.path = os.path.realpath(path)
         self.zar = is_zar(path)
         name = os.path.basename(self.path)
-        self.title_id = name[:-4] if self.zar else name
+        self.title_id = zar_stem(name) if self.zar else name
         self.root, self.has_eboot = zar_meta(path) if self.zar else (path, None)
         self.param = self._param()
         self.lang, self.title = self._title(lang)
@@ -1283,7 +1292,7 @@ def zar_addcont(game):
     folder's own addcont needs no option: kytyps5-run finds it there."""
     if not game.zar:
         return None
-    folder = os.path.join(game.dir[:-4], 'addcont')
+    folder = os.path.join(zar_stem(game.dir), 'addcont')
     return folder if os.path.isdir(folder) else None
 
 
@@ -1526,8 +1535,8 @@ def main(argv=None):
     # keeping its appid, play time and Steam settings (Steam Input off), instead of a new one.
     moves = []
     for g in list(todo):
-        other = g.path[:-4] if g.zar else g.path + '.zar'
-        row = next((r for r in gone if os.path.realpath(entry_game_path(r[1])) == other), None)
+        others = (zar_stem(g.path),) if g.zar else (g.path + '.zar', g.path + '.lz4.zar')
+        row = next((r for r in gone if os.path.realpath(entry_game_path(r[1])) in others), None)
         if row:
             moves.append((row[0], row[1], g))
             gone.remove(row)
