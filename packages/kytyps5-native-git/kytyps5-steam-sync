@@ -1531,11 +1531,16 @@ def main(argv=None):
     if args.add_self:
         gone, elsewhere = [], []
 
-    # A game folder swapped for its .zar (or the .zar for the folder again): its shortcut moves along,
-    # keeping its appid, play time and Steam settings (Steam Input off), instead of a new one.
+    # A game folder swapped for its .zar (or the .zar for the folder again), or a .zar converted to
+    # .lz4.zar with kyl4conv (or back): its shortcut moves along, keeping its appid, play time and
+    # Steam settings (Steam Input off), instead of a new one.
     moves = []
     for g in list(todo):
-        others = (zar_stem(g.path),) if g.zar else (g.path + '.zar', g.path + '.lz4.zar')
+        if g.zar:
+            stem = zar_stem(g.path)
+            others = tuple(o for o in (stem, stem + '.zar', stem + '.lz4.zar') if o != g.path)
+        else:
+            others = (g.path + '.zar', g.path + '.lz4.zar')
         row = next((r for r in gone if os.path.realpath(entry_game_path(r[1])) in others), None)
         if row:
             moves.append((row[0], row[1], g))
