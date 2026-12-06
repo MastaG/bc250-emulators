@@ -256,7 +256,7 @@ up, for comparison.
 |---|---|---|
 | `ttm.pages_limit=3670016` | Yes | 14 GiB GTT. Without it games over 8 GiB of guest memory (Gran Turismo 7, ASTRO BOT, My First Gran Turismo) stall while loading |
 | `amdgpu.sched_policy=2 amdgpu.vm_update_mode=0 amdgpu.cwsr_enable=0` | Recommended | Lets Kyty run the game's async compute on KFD queues. Without them games heavy on async compute (ASTRO BOT) are unplayable |
-| `amdgpu.bc250_gfx_eop_events=2` | Optional, untested | Lets the native GPU backend take a game's end-of-pipe completion points straight from its interrupts, as the PS5 kernel does. Without it Kyty raises them itself from its KFD queues and a relay queue, which upstream rates the same games at the same speed. Needs a kernel from linux-cachyos-bc250 (`0024-bc250-kfd-eop-events.patch`) |
+| `amdgpu.bc250_gfx_eop_events=2` | Recommended | Lets the native GPU backend take a game's end-of-pipe completion points straight from its interrupts, as the PS5 kernel does. Without it Kyty polls for them itself, which costs CPU time and delays them. Needs a kernel from linux-cachyos-bc250 (`0024-bc250-kfd-eop-events.patch`) |
 
 `sched_policy=2`, `vm_update_mode=0` and `cwsr_enable=0` apply to **everything**
 on the board, not only to Kyty. `sched_policy=2` helps some games and hurts
@@ -266,8 +266,9 @@ others (see
 games get worse, take them out again while you are not playing PS5 games.
 `bc250_gfx_eop_events` is off by default in the linux-cachyos-bc250 kernels because any
 non-zero value sends every end-of-pipe interrupt of every game on the board
-through that path, and no BC-250 board has run it yet; try it only if you want
-to help test it. Upstream's explanation of each option, and of its own patched
+through that path. For PS5 games, set it to `2` and keep it there: removing it
+can make the GPU page fault fixed in the 2026-12-06 kernels rarer, but only by
+changing the timing, and the games run worse without it. Upstream's explanation of each option, and of its own patched
 amdgpu (most of which the linux-cachyos-bc250 kernels now carry as patches `0008` and
 `0023`-`0027`), is in `/usr/share/doc/kytyps5-native-git/bc250-amdgpu.md`.
 
@@ -279,8 +280,7 @@ reads). If you already added `amdgpu.sched_policy=2` for scheduler tuning, use
 ```bash
 sudo sed -i 's|^\(KERNEL_CMDLINE\[default\]+=".*\)"$|\1 ttm.pages_limit=3670016"|' /etc/default/limine
 sudo sed -i 's|^\(KERNEL_CMDLINE\[default\]+=".*\)"$|\1 amdgpu.sched_policy=2 amdgpu.vm_update_mode=0 amdgpu.cwsr_enable=0"|' /etc/default/limine
-# optional, untested (see above):
-# sudo sed -i 's|^\(KERNEL_CMDLINE\[default\]+=".*\)"$|\1 amdgpu.bc250_gfx_eop_events=2"|' /etc/default/limine
+sudo sed -i 's|^\(KERNEL_CMDLINE\[default\]+=".*\)"$|\1 amdgpu.bc250_gfx_eop_events=2"|' /etc/default/limine
 sudo limine-mkinitcpio
 sudo reboot
 ```
