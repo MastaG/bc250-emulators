@@ -33,7 +33,7 @@
 #   network comes from the helixsr package (the official HelixSR release,
 #   unmodified) and Proton 11.0 runs it; kytyps5-run sets them up per user.
 # - PS Patch System files, preinstalled in /usr/share/kytyps5-native/patches:
-#   ZiZc3's VI-Patch (github.com/ZiZc3/VI-Patch, release v1.9.4
+#   ZiZc3's VI-Patch (github.com/ZiZc3/VI-Patch, release v1.9.5
 #   pinned, its 01.002.001 file). kytyps5-run copies one file per title, so
 #   deFIATer's merged pack (github.com/deFIATer/ps-patch-miami-complete-edition,
 #   main at build time) only goes into the docs for whoever prefers it.
@@ -81,7 +81,7 @@ source=("$_name::git+https://github.com/MastaG/KytyPS5-Native.git#commit=@KYTY_C
         'kytyps5-run-env.patch'
         'kytyps5-run-zar-addcont.patch'
         'ps-patches::git+https://github.com/deFIATer/ps-patch-miami-complete-edition.git#branch=main'
-        'vi-patch-v1.9.4.zip::https://github.com/ZiZc3/VI-Patch/releases/download/v1.9.4/PPSA38500-XML.zip'
+        'vi-patch-v1.9.5.zip::https://github.com/ZiZc3/VI-Patch/releases/download/v1.9.5/PPSA38500-XML.zip'
         "${_ngx[@]/#/https://raw.githubusercontent.com/NVIDIA/DLSS/$_ngx_commit/include/}")
 sha256sums=('SKIP'
             'SKIP'
