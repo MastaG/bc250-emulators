@@ -33,7 +33,13 @@ _decky_plugin() {
             echo "==> Decky Loader is not running: install the KytyPS5-Native plugin later from Kyty's Home menu (Settings > System)"
             continue
         fi
-        timeout 240 runuser -u "$u" -- env HOME="$h" python3 "$py" auto 2>&1 | sed 's/^decky: auto: /==> Decky plugin: /'
+        # pacman (7.1+) runs this in its own network namespace with only a loopback of its own, where Decky's
+        # 127.0.0.1:1337 is not: systemd runs the helper outside it, as the user; --pipe keeps its output here.
+        out=$(timeout 250 systemd-run --quiet --wait --pipe --collect --uid="$u" --setenv=HOME="$h" \
+            -p RuntimeMaxSec=240 python3 "$py" auto 2>&1)
+        rc=$?
+        [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^decky: auto: /==> Decky plugin: /'
+        [ $rc -eq 0 ] || echo "==> Decky plugin: not installed now: install it from Kyty's Home menu (Settings > System)"
     done
 }
 
