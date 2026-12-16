@@ -18,6 +18,25 @@ _steam_shortcut() {
     done
 }
 
+# The Decky plugin Kyty ships, for each user with Decky Loader installed: installed when missing, updated when
+# the installed one is an older build of Kyty's own; a newer or hand-changed one, and everything while a game
+# runs, is left alone (kytyps5-decky.py auto, through Decky's own installer, which restarts Decky and with it
+# Steam's side menu). Otherwise Kyty's Home menu (Settings > System) installs it.
+_decky_plugin() {
+    py=/usr/lib/kytyps5-native/kytyps5-decky.py
+    [ -x "$py" ] && [ -d /usr/lib/kytyps5-native/decky/KytyPS5-Native ] || return 0
+    for loader in /home/*/homebrew/services/PluginLoader; do
+        [ -e "$loader" ] || continue
+        h=${loader%/homebrew/services/PluginLoader}
+        u=$(stat -c %U "$h") || continue
+        if ! systemctl is-active --quiet plugin_loader.service; then
+            echo "==> Decky Loader is not running: install the KytyPS5-Native plugin later from Kyty's Home menu (Settings > System)"
+            continue
+        fi
+        timeout 240 runuser -u "$u" -- env HOME="$h" python3 "$py" auto 2>&1 | sed 's/^decky: auto: /==> Decky plugin: /'
+    done
+}
+
 # Nothing is enabled or changed here: the kernel options, the helper service and
 # the group membership are the user's to set (README, "KytyPS5-Native").
 post_install() {
@@ -33,12 +52,14 @@ post_install() {
     echo "==>   - optional, the \"Sync PS5 games\" shortcut checked at every login:"
     echo "==>     systemctl --user enable kytyps5-native-syncer"
     _steam_shortcut kytyps5-steam-sync
+    _decky_plugin
 }
 
 post_upgrade() {
     # Restart only a helper the user turned on, so it runs the new binary.
     systemctl try-restart kyty-lodhw.service >/dev/null 2>&1 || true
     _steam_shortcut kytyps5-steam-sync
+    _decky_plugin
 }
 
 pre_remove() {

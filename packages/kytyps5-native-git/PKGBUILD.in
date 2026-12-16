@@ -55,7 +55,7 @@ depends=('qt6-base' 'vulkan-icd-loader' 'libx11' 'libxext' 'libxcursor' 'libxi'
          'alsa-lib' 'dbus' 'systemd-libs' 'hicolor-icon-theme'
          'python' 'python-pillow' 'python-numpy' 'xorg-xprop' 'helixsr')
 makedepends=('git' 'cmake' 'ninja' 'clang' 'lld' 'glslang' 'python' 'pkgconf'
-             'wayland-protocols' 'libxtst' 'mesa' 'wine')
+             'wayland-protocols' 'libxtst' 'mesa' 'wine' 'nodejs' 'pnpm')
 optdepends=('proton-cachyos-native-bc250: Proton 11.0 for HLX FSR 4 (else Steam'"'"'s Proton 11.0)'
             'binutils: kyty-upscaler-scan (the upscaler profile of a game, for HLX and frame generation)'
             'llvm: kyty-upscaler-scan (llvm-mc)'
@@ -155,6 +155,13 @@ build() {
     install -d "$hlx/deps/nvngx_dlss_sdk"
     cp "${_ngx[@]/#/$srcdir/}" "$hlx/deps/nvngx_dlss_sdk/"
     (unset CFLAGS CXXFLAGS LDFLAGS; bash "$hlx/build.sh")
+
+    # The Decky plugin Kyty ships (decky/KytyPS5-Native next to kyty_emulator): Kyty's Home menu (Settings >
+    # System) installs it, and so does the install script when Decky Loader is installed (kytyps5-decky.py auto).
+    # Its release name is no GitHub tag, so the plugin does not offer GitHub's builds over the package's.
+    (cd "$_name/decky-plugin" && pnpm install --frozen-lockfile && pnpm run build)
+    KYTY_DECKY_RELEASE="pkg-$pkgver-$pkgrel" \
+        bash "$_name/tools/kytyps5-native/kytyps5-decky-bundle.sh" "$_name" "$srcdir/decky"
 }
 
 package() {
@@ -180,6 +187,9 @@ package() {
         install -m755 "$staged/kytyps5-setup-helix-dlss.sh" "$dest/"
     fi
     cp -r --no-preserve=ownership "$staged/assets" "$dest/"
+    # The Decky helper (Decky's plugins off while Steam is unloaded for a game, the plugin's install) and the plugin.
+    install -m755 "$_name/tools/kytyps5-native/kytyps5-decky.py" "$dest/"
+    cp -r --no-preserve=ownership "$srcdir/decky" "$dest/"
     install -Dm755 "$_name/beta/hlx-helper/hlx_server.exe.so" "$dest/hlx/hlx_server.exe.so"
     # PS Patch System files: VI-Patch's file for game version 01.002.001 (the
     # release zip has one folder per version). deFIATer's merged pack and its
