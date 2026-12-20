@@ -55,7 +55,7 @@ depends=('qt6-base' 'vulkan-icd-loader' 'libx11' 'libxext' 'libxcursor' 'libxi'
          'alsa-lib' 'dbus' 'systemd-libs' 'hicolor-icon-theme'
          'python' 'python-pillow' 'python-numpy' 'xorg-xprop' 'helixsr')
 makedepends=('git' 'cmake' 'ninja' 'clang' 'lld' 'glslang' 'python' 'pkgconf'
-             'wayland-protocols' 'libxtst' 'mesa' 'wine' 'nodejs' 'pnpm')
+             'wayland-protocols' 'libxtst' 'mesa' 'wine' 'nodejs' 'pnpm' 'rust')
 optdepends=('proton-cachyos-native-bc250: Proton 11.0 for HLX FSR 4 (else Steam'"'"'s Proton 11.0)'
             'binutils: kyty-upscaler-scan (the upscaler profile of a game, for HLX and frame generation)'
             'llvm: kyty-upscaler-scan (llvm-mc)'
@@ -110,6 +110,11 @@ pkgver() {
 prepare() {
     cd "$_name"
     git submodule update --init --recursive --depth 1
+    # The PS5 PKG/FPKG reader's Rust Kraken decoder (3rdparty/kyty_kraken, PR #63): crates fetched here,
+    # so build() needs no network.
+    if [ -f 3rdparty/kyty_kraken/wrapper/Cargo.toml ]; then
+        cargo fetch --locked --manifest-path 3rdparty/kyty_kraken/wrapper/Cargo.toml
+    fi
     # A game folder's addcont folder as --addcont-dir, until the runner passes
     # it itself (superkeka 0911e10, our #32; the add-ons file since 9c0c819).
     if ! grep -q addcont-dir tools/kytyps5-native/kytyps5-run.sh; then
@@ -139,6 +144,10 @@ build() {
     export CFLAGS="-march=x86-64-v3 -mtune=znver2"
     export CXXFLAGS="$CFLAGS"
     export LDFLAGS=""
+    # The Kraken decoder (Rust, linked statically into kyty_emulator) on the same CPU target, whatever
+    # makepkg.conf's RUSTFLAGS say (target-cpu=native would put the build host's AVX-512 in it).
+    export RUSTFLAGS="-C target-cpu=x86-64-v3"
+    export CARGO_NET_OFFLINE=true
     cmake -S "$_name" -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON \
@@ -149,6 +158,11 @@ build() {
         -DKYTY_RELEASE_TAG="@KYTY_TAG@" \
         -DKYTY_NATIVE_UPSCALER=ON
     cmake --build build --target launcher kyty_emulator kyty_updater kyty-lodhw
+    # Without cargo CMake quietly builds Kyty without .pkg/.fpkg support: never ship that.
+    if [ -d "$_name/3rdparty/kyty_kraken" ] && [ ! -f build/kyty_kraken/release/libkyty_kraken.a ]; then
+        echo "error: the PS5 PKG reader (kyty_kraken) was not built" >&2
+        return 1
+    fi
 
     # The HLX helper (its own build script; 64-bit Winelib, the system's Wine).
     local hlx="$srcdir/$_name/beta/hlx-helper"
