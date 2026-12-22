@@ -34,7 +34,8 @@
 #   unmodified) and Proton 11.0 runs it; kytyps5-run sets them up per user.
 # - PS Patch System files, preinstalled in /usr/share/kytyps5-native/patches:
 #   ZiZc3's VI-Patch (github.com/ZiZc3/VI-Patch, release v1.9.5
-#   pinned, its 01.002.001 file). kytyps5-run copies one file per title, so
+#   pinned, its 01.002.001 and 01.002.002 files) merged with the fork's port to
+#   01.003.001 (beta/patches). kytyps5-run copies one file per title, so
 #   deFIATer's merged pack (github.com/deFIATer/ps-patch-miami-complete-edition,
 #   main at build time) only goes into the docs for whoever prefers it.
 #   kytyps5-run copies a game's file to ~/.config/KytyPS5-Native/patches on its
@@ -205,12 +206,14 @@ package() {
     install -m755 "$_name/tools/kytyps5-native/kytyps5-decky.py" "$dest/"
     cp -r --no-preserve=ownership "$srcdir/decky" "$dest/"
     install -Dm755 "$_name/beta/hlx-helper/hlx_server.exe.so" "$dest/hlx/hlx_server.exe.so"
-    # PS Patch System files: VI-Patch's file for game version 01.002.001 (the
-    # release zip has one folder per version). deFIATer's merged pack and its
+    # PS Patch System files: VI-Patch's files for game versions 01.002.001 and
+    # 01.002.002 (the release zip has one folder per version) and the fork's port
+    # to 01.003.001 in one file for the title's three ids. deFIATer's merged pack and its
     # README with the credits go into the docs as the alternative.
-    for f in 01.002.001/*.xml; do
-        install -Dm644 "$f" "$pkgdir/usr/share/$_name/patches/${f##*/}"
-    done
+    install -d "$pkgdir/usr/share/$_name/patches"
+    python "$_name/beta/patches/merge.py" "$_name/beta/patches/PPSA38500-01.003.001.json" \
+        "$pkgdir/usr/share/$_name/patches/PPSA38500.xml" \
+        01.002.001/PPSA38500.xml 01.002.002/PPSA38500.xml
     install -d "$pkgdir/usr/share/doc/$pkgname/ps-patch-miami-complete-edition"
     install -m644 ps-patches/*.xml "$pkgdir/usr/share/doc/$pkgname/ps-patch-miami-complete-edition/"
     install -Dm644 ps-patches/README.md "$pkgdir/usr/share/doc/$pkgname/ps-patches.md"
