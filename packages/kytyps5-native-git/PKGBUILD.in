@@ -38,6 +38,7 @@
 #   01.003.001 (beta/patches). kytyps5-run copies one file per title, so
 #   deFIATer's merged pack (github.com/deFIATer/ps-patch-miami-complete-edition,
 #   main at build time) only goes into the docs for whoever prefers it.
+#   Also the fork's own files for Gran Turismo 7 and Rayman Legends Retold.
 #   kytyps5-run copies a game's file to ~/.config/KytyPS5-Native/patches on its
 #   first start, every patch off; the in-game menu turns them on.
 # - Nothing on the system is changed on install, not even a new group: the
@@ -50,7 +51,7 @@ pkgrel=@PKGREL@
 pkgdesc="PS5 games natively on the BC-250's PS5 APU (KytyPS5-Native, nightly from the BC-250 beta fork's main)"
 arch=('x86_64')
 url="https://github.com/MastaG/KytyPS5-Native/tree/bc250"
-license=('GPL-2.0-only')
+license=('GPL-2.0-only' 'GPL-3.0-only')
 depends=('qt6-base' 'vulkan-icd-loader' 'libx11' 'libxext' 'libxcursor' 'libxi'
          'libxfixes' 'libxrandr' 'libxss' 'libxkbcommon' 'wayland' 'libpulse'
          'alsa-lib' 'dbus' 'systemd-libs' 'hicolor-icon-theme'
@@ -214,6 +215,9 @@ package() {
     python "$_name/beta/patches/merge.py" "$_name/beta/patches/PPSA38500-01.003.001.json" \
         "$pkgdir/usr/share/$_name/patches/PPSA38500.xml" \
         01.002.001/PPSA38500.xml 01.002.002/PPSA38500.xml
+    # The files the fork keeps whole (Kyty PR #81): Gran Turismo 7 (GT7Patcher's
+    # offline mode and movie skip, GPL-3.0-only) and Rayman Legends Retold.
+    install -m644 "$_name"/beta/patches/*.xml "$pkgdir/usr/share/$_name/patches/"
     install -d "$pkgdir/usr/share/doc/$pkgname/ps-patch-miami-complete-edition"
     install -m644 ps-patches/*.xml "$pkgdir/usr/share/doc/$pkgname/ps-patch-miami-complete-edition/"
     install -Dm644 ps-patches/README.md "$pkgdir/usr/share/doc/$pkgname/ps-patches.md"
@@ -233,6 +237,7 @@ package() {
     printf '%s-%s\n' "$pkgver" "$pkgrel" > "$dest/VERSION"
     install -d "$pkgdir/usr/share/licenses/$pkgname"
     install -m644 "$_name/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -m644 "$_name/beta/patches/LICENSE-GT7Patcher" "$pkgdir/usr/share/licenses/$pkgname/"
     cp -r --no-preserve=ownership "$_name/LICENSES" "$staged/licenses" \
         "$pkgdir/usr/share/licenses/$pkgname/"
 
