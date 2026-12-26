@@ -38,9 +38,10 @@
 #   01.003.001 (beta/patches). kytyps5-run copies one file per title, so
 #   deFIATer's merged pack (github.com/deFIATer/ps-patch-miami-complete-edition,
 #   main at build time) only goes into the docs for whoever prefers it.
-#   Also the fork's own files for Gran Turismo 7 and Rayman Legends Retold.
+#   Also the fork's own files for Gran Turismo 7, Rayman Legends Retold and PPSA05754.
 #   kytyps5-run copies a game's file to ~/.config/KytyPS5-Native/patches on its
-#   first start, every patch off; the in-game menu turns them on.
+#   first start, every patch off but those in a shipped <title id>.xml.enabled;
+#   the in-game menu switches them.
 # - Nothing on the system is changed on install, not even a new group: the
 #   kernel options, the helper service and the render group membership are
 #   the owner's choice, documented in the README ("KytyPS5-Native").
@@ -216,8 +217,10 @@ package() {
         "$pkgdir/usr/share/$_name/patches/PPSA38500.xml" \
         01.002.001/PPSA38500.xml 01.002.002/PPSA38500.xml
     # The files the fork keeps whole (Kyty PR #81): Gran Turismo 7 (GT7Patcher's
-    # offline mode and movie skip, GPL-3.0-only) and Rayman Legends Retold.
-    install -m644 "$_name"/beta/patches/*.xml "$pkgdir/usr/share/$_name/patches/"
+    # offline mode and movie skip, GPL-3.0-only), Rayman Legends Retold and
+    # PPSA05754. A <title id>.xml.enabled names patches that are on from the start.
+    install -m644 "$_name"/beta/patches/*.xml "$_name"/beta/patches/*.xml.enabled \
+        "$pkgdir/usr/share/$_name/patches/"
     install -d "$pkgdir/usr/share/doc/$pkgname/ps-patch-miami-complete-edition"
     install -m644 ps-patches/*.xml "$pkgdir/usr/share/doc/$pkgname/ps-patch-miami-complete-edition/"
     install -Dm644 ps-patches/README.md "$pkgdir/usr/share/doc/$pkgname/ps-patches.md"
