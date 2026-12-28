@@ -414,8 +414,11 @@ To undo: `sudo systemctl disable --now kyty-lodhw.service` and
   ```
   Frame generation works in HDR too once the fork has the HDR fix
   (dmorazasanchez/KytyPS5-Native-beta#1).
-- Upstream's Decky plugin is for SteamOS and installs its own copy of Kyty; it
-  is not needed with this package.
+- **Decky plugin:** this package brings Kyty's own plugin. With
+  [Decky Loader](https://decky.xyz) installed it is added when the package is
+  installed or updated, and checked at every login (`kytyps5-native-decky`), so
+  Decky Loader may also come later. The check never replaces a newer plugin or one
+  you changed. Turn it off with `systemctl --user mask kytyps5-native-decky`.
 
 #### Adding your games to Steam: `kytyps5-steam-sync`
 

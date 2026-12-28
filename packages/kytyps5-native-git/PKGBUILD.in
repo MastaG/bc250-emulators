@@ -80,6 +80,7 @@ source=("$_name::git+https://github.com/MastaG/KytyPS5-Native.git#commit=@KYTY_C
         'kyty-lodhw.service'
         'kytyps5-steam-sync'
         'kytyps5-native-syncer.service'
+        'kytyps5-native-decky.service'
         'kytyps5-run-addcont.patch'
         'kytyps5-run-env.patch'
         'kytyps5-run-zar-addcont.patch'
@@ -87,6 +88,7 @@ source=("$_name::git+https://github.com/MastaG/KytyPS5-Native.git#commit=@KYTY_C
         'vi-patch-v1.9.5.zip::https://github.com/ZiZc3/VI-Patch/releases/download/v1.9.5/PPSA38500-XML.zip'
         "${_ngx[@]/#/https://raw.githubusercontent.com/NVIDIA/DLSS/$_ngx_commit/include/}")
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -253,6 +255,10 @@ package() {
     install -Dm644 kyty-lodhw.service "$pkgdir/usr/lib/systemd/system/kyty-lodhw.service"
     # Opt-in: systemctl --user enable kytyps5-native-syncer (the sync shortcut in Steam at login)
     install -Dm644 kytyps5-native-syncer.service "$pkgdir/usr/lib/systemd/user/kytyps5-native-syncer.service"
+    # At each login: Kyty's Decky plugin, where Decky Loader is installed (on by itself: it only acts then)
+    install -Dm644 kytyps5-native-decky.service "$pkgdir/usr/lib/systemd/user/kytyps5-native-decky.service"
+    install -d "$pkgdir/usr/lib/systemd/user/default.target.wants"
+    ln -s ../kytyps5-native-decky.service "$pkgdir/usr/lib/systemd/user/default.target.wants/kytyps5-native-decky.service"
     install -Dm644 "$_name/tools/bc250-amdgpu/README.md" "$pkgdir/usr/share/doc/$pkgname/bc250-amdgpu.md"
     install -Dm644 "$_name/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
 }

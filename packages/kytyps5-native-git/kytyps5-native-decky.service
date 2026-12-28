@@ -1,0 +1,14 @@
+[Unit]
+Description=KytyPS5-Native: its Decky plugin, installed or updated when Decky Loader is there
+Documentation=https://github.com/MastaG/bc250-emulators
+# The package's install script does the same, but it cannot when Decky Loader is installed after Kyty or is not running
+# at that moment. Nothing waits for this, and it changes nothing when the plugin is up to date, newer, or changed by hand.
+# Off: systemctl --user mask kytyps5-native-decky
+ConditionPathExists=%h/homebrew/services/PluginLoader
+ConditionPathExists=/usr/lib/kytyps5-native/decky/KytyPS5-Native
+
+[Service]
+Type=exec
+# Decky's port opens some seconds after the login
+ExecStart=/bin/sh -c 'i=0; until curl -sf -o /dev/null -m 2 http://127.0.0.1:1337/auth/token; do i=$((i+1)); [ $i -lt 60 ] || { echo "Decky Loader does not answer"; exit 0; }; sleep 2; done; exec python3 /usr/lib/kytyps5-native/kytyps5-decky.py auto'
+RuntimeMaxSec=600

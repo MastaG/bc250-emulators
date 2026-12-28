@@ -69,7 +69,7 @@ case "$COMPONENT" in
             printf 'kyty-commit  %s\n' "$KYTY_COMMIT"
             # The preinstalled PS Patch System pack is built from its main branch: a new commit rebuilds too.
             printf 'ps-patches  %s\n' "$(git ls-remote https://github.com/deFIATer/ps-patch-miami-complete-edition.git refs/heads/main | cut -f1)"
-            hash_files "$pkg_dir"/PKGBUILD.in "$pkg_dir"/kyty-lodhw.service "$pkg_dir"/kytyps5-native-syncer.service \
+            hash_files "$pkg_dir"/PKGBUILD.in "$pkg_dir"/kyty-lodhw.service "$pkg_dir"/kytyps5-native-syncer.service "$pkg_dir"/kytyps5-native-decky.service \
                 "$pkg_dir"/kytyps5-native-git.install "$pkg_dir"/kytyps5-native-wrapper.sh \
                 "$pkg_dir"/kytyps5-native.desktop "$pkg_dir"/kytyps5-steam-sync \
                 "$pkg_dir"/kytyps5-run-addcont.patch "$pkg_dir"/kytyps5-run-env.patch "$pkg_dir"/kytyps5-run-zar-addcont.patch \
