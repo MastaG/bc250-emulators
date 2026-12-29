@@ -157,6 +157,30 @@ def vdf_serialize(members):
     return bytes(out)
 
 
+def vdf_key(d, name):
+    """Existing key in VDF section d matching name case-insensitively, else name."""
+    if name in d:
+        return name
+    low = name.lower()
+    for k in d:
+        if k.lower() == low:
+            return k
+    return name
+
+
+def vdf_get(d, name, default=None):
+    return d.get(vdf_key(d, name), default)
+
+
+def vdf_set(d, name, value):
+    d[vdf_key(d, name)] = value
+
+
+def vdf_update(d, changes):
+    for k, v in changes.items():
+        vdf_set(d, k, v)
+
+
 # What Steam itself writes for a user without non-Steam shortcuts.
 EMPTY_VDF = b'\x00shortcuts\x00\x08\x08'
 
@@ -177,7 +201,7 @@ def vdf_read(path):
     if again != data:
         raise SystemExit('%s parses to something that is not the same file, refusing to '
                          'rewrite it (Steam may still be writing it)' % path)
-    entries = top.get('shortcuts')
+    entries = vdf_get(top, 'shortcuts')
     if not isinstance(entries, dict):
         raise SystemExit('%s has no "shortcuts" section' % path)
     return top, entries
@@ -645,11 +669,11 @@ def forget_self_play(vdf_path, tool):
         top = vdf_read(vdf_path)
         top = top[0] if isinstance(top, tuple) else top
         ids = set()
-        for e in top['shortcuts'].values():
+        for e in vdf_get(top, 'shortcuts', {}).values():
             if is_self_entry(e, tool):
-                ids.add(int(e.get('appid', 0)) & 0xffffffff)
-                if e.get('LastPlayTime'):
-                    e['LastPlayTime'] = 0
+                ids.add(int(vdf_get(e, 'appid', 0)) & 0xffffffff)
+                if vdf_get(e, 'LastPlayTime'):
+                    vdf_set(e, 'LastPlayTime', 0)
                     vdf_write(vdf_path, top)
         path = os.path.join(os.path.dirname(vdf_path), 'localconfig.vdf')
         if not ids or not os.path.isfile(path):
@@ -693,9 +717,9 @@ def self_exe(tool):
 
 
 def is_self_entry(entry, tool):
-    exe = entry.get('exe', '')
+    exe = vdf_get(entry, 'exe', '') or ''
     exe = exe[1:-1] if len(exe) > 1 and exe[0] == exe[-1] == '"' else exe
-    return os.path.basename(exe) == tool and SELF_OPTION in entry.get('LaunchOptions', '')
+    return os.path.basename(exe) == tool and SELF_OPTION in (vdf_get(entry, 'LaunchOptions', '') or '')
 
 
 def self_fields(tool, name):
@@ -1239,7 +1263,7 @@ def forget_art(game_path, appid, grid_dir, state, say=print):
 
 # ---------------------------------------------------------------- the shortcuts
 def entry_appid(entry):
-    return int(entry.get('appid', 0)) & 0xffffffff
+    return int(vdf_get(entry, 'appid', 0)) & 0xffffffff
 
 
 # Runners besides RUNNER_NAMES: the --runner of this run (main adds it).
@@ -1248,7 +1272,7 @@ EXTRA_RUNNERS = set()
 
 def is_kyty_entry(entry):
     """A shortcut that starts a game through kytyps5-run, the --runner given, or a KytyPS5 AppImage."""
-    name = os.path.basename(unquote(entry.get('exe', '')))
+    name = os.path.basename(unquote(vdf_get(entry, 'exe', '')))
     low = name.lower()
     return (name in RUNNER_NAMES or name in EXTRA_RUNNERS
             or (low.endswith('.appimage') and 'kyty' in low))
@@ -1257,7 +1281,7 @@ def is_kyty_entry(entry):
 def entry_game_path(entry):
     """The game folder (or .zar) a kytyps5-run shortcut starts, out of its launch options.
     Split as they are: shlex takes the quotes off a path with spaces in it."""
-    lo = entry.get('LaunchOptions', '') or ''
+    lo = vdf_get(entry, 'LaunchOptions', '') or ''
     try:
         toks = shlex.split(lo)
     except ValueError:
@@ -1271,7 +1295,7 @@ def entry_game_path(entry):
 def moved_options(entry, game):
     """The shortcut's launch options with its game path replaced by game's (the rest, such as
     --keep-steam or --console-language, stays as it was)."""
-    lo = entry.get('LaunchOptions', '') or ''
+    lo = vdf_get(entry, 'LaunchOptions', '') or ''
     try:
         toks = shlex.split(lo)
     except ValueError:
@@ -1483,7 +1507,7 @@ def main(argv=None):
                                   and not os.path.exists(self_marker(SELF_TOOL, account)))
     self_set = self_fields(SELF_TOOL, SELF_NAME)
     need_self = self_want and (self_idx is None or
-                               any(entries[self_idx].get(k) != v for k, v in self_set.items()))
+                               any(vdf_get(entries[self_idx], k) != v for k, v in self_set.items()))
     state = {}
     for name in (STATE_NAME,) + OLD_STATE_NAMES:
         try:
@@ -1555,22 +1579,22 @@ def main(argv=None):
     print('art     %s' % grid_dir)
     for g in known:
         entry = by_path[g.path][0][1]
-        note = '' if entry.get('appname') == g.appname(args.name_suffix) else \
-            '  (Steam calls it %r)' % entry.get('appname')
+        note = '' if vdf_get(entry, 'appname') == g.appname(args.name_suffix) else \
+            '  (Steam calls it %r)' % vdf_get(entry, 'appname')
         print('  = %-32s appid %-11d%s' % (g.appname(args.name_suffix)[:32],
                                            entry_appid(entry), note))
     for g in todo:
         print('  + %-32s %s' % (g.appname(args.name_suffix)[:32], g.dir))
     for idx, e, g in moves:
-        print('  > %-32s moves to %s' % (e.get('appname', '')[:32], g.dir))
+        print('  > %-32s moves to %s' % ((vdf_get(e, 'appname', '') or '')[:32], g.dir))
     for name in skipped:
         print('  ! %s: no sce_sys/param.json and no eboot.bin, skipped' % name)
     for idx, e in gone:
-        print('  - %-32s its folder is gone: %s%s' % (e.get('appname', '')[:32], entry_game_path(e),
+        print('  - %-32s its folder is gone: %s%s' % ((vdf_get(e, 'appname', '') or '')[:32], entry_game_path(e),
               ''))
     for idx, e in elsewhere:
         print('  . %-32s outside this folder, left alone: %s'
-              % (e.get('appname', '')[:32], entry_game_path(e)))
+              % ((vdf_get(e, 'appname', '') or '')[:32], entry_game_path(e)))
     for path, rows in by_path.items():
         if len(rows) > 1:
             print('  ! %d shortcuts point at the same folder %s' % (len(rows), path))
@@ -1612,7 +1636,7 @@ def main(argv=None):
     tty = sys.stdin.isatty()
     remove = []
     for idx, e in gone:
-        if args.prune or ask('Remove the shortcut %r (its game folder is gone)?' % e.get('appname'),
+        if args.prune or ask('Remove the shortcut %r (its game folder is gone)?' % vdf_get(e, 'appname'),
                              default=False, tty=tty):
             remove.append((idx, e))
 
@@ -1646,15 +1670,15 @@ def main(argv=None):
         for g in known:
             idx, e = by_path[g.path][0]
             want = shortcut_icon(entry_appid(e), grid_dir, g)
-            if want and e.get('icon') != want and (args.dry_run or os.path.isfile(want)):
+            if want and vdf_get(e, 'icon') != want and (args.dry_run or os.path.isfile(want)):
                 icon_fixes.append((idx, want))
 
     # A .zar's add-on folder beside it, in the launch options (or out again once that folder is gone).
     addcont_fixes = []
     for g in known:
         idx, e = by_path[g.path][0]
-        want = with_addcont(e.get('LaunchOptions', '') or '', g)
-        if want != (e.get('LaunchOptions', '') or ''):
+        want = with_addcont(vdf_get(e, 'LaunchOptions', '') or '', g)
+        if want != (vdf_get(e, 'LaunchOptions', '') or ''):
             addcont_fixes.append((idx, e, want))
 
     # --update-runner: shortcuts of this folder that start through another runner (an older AppImage
@@ -1663,7 +1687,7 @@ def main(argv=None):
     if args.update_runner:
         for g in known:
             idx, e = by_path[g.path][0]
-            if e.get('exe') != quote(runner):
+            if vdf_get(e, 'exe') != quote(runner):
                 runner_fixes.append((idx, e))
 
     # Without --add-self the own shortcut doesn't stop Steam by itself: it comes with the next change.
@@ -1684,15 +1708,15 @@ def main(argv=None):
             print('  + %r  %s %s' % (g.appname(args.name_suffix), runner,
                                      with_addcont(quote(g.dir) + (' --keep-steam' if args.keep_steam else ''), g)))
         for idx, e in remove:
-            print('  - slot %s %r (appid %d) and its artwork' % (idx, e.get('appname'), entry_appid(e)))
+            print('  - slot %s %r (appid %d) and its artwork' % (idx, vdf_get(e, 'appname'), entry_appid(e)))
         for idx, want in icon_fixes:
             print('  * slot %s icon -> %s' % (idx, want))
         for idx, e, g in moves:
-            print('  > slot %s %r -> %s' % (idx, e.get('appname'), with_addcont(moved_options(e, g), g)))
+            print('  > slot %s %r -> %s' % (idx, vdf_get(e, 'appname'), with_addcont(moved_options(e, g), g)))
         for idx, e, want in addcont_fixes:
-            print('  a slot %s %r -> %s' % (idx, e.get('appname'), want))
+            print('  a slot %s %r -> %s' % (idx, vdf_get(e, 'appname'), want))
         for idx, e in runner_fixes:
-            print('  r slot %s %r -> %s' % (idx, e.get('appname'), quote(runner)))
+            print('  r slot %s %r -> %s' % (idx, vdf_get(e, 'appname'), quote(runner)))
         if need_self:
             print('  %s %r  %s %s' % ('*' if self_idx is not None else '+', SELF_NAME,
                                      self_set['exe'], SELF_OPTION))
@@ -1725,26 +1749,26 @@ def main(argv=None):
         new_apps = []
         self_new = None
         if need_self and self_idx is not None:
-            entries[self_idx].update(self_set)
+            vdf_update(entries[self_idx], self_set)
         elif need_self:
             self_new = appid_for(SELF_NAME, self_set['exe'], self_set['StartDir'],
                                  SELF_OPTION + ' ' + self_seed(), taken)
         if need_list:
             for idx, want in icon_fixes:
-                entries[idx]['icon'] = want
+                vdf_set(entries[idx], 'icon', want)
             for idx, e, g in moves:
                 old = os.path.realpath(entry_game_path(e))
-                e['LaunchOptions'] = with_addcont(moved_options(e, g), g)
-                e['StartDir'] = quote(g.start_dir())
+                vdf_set(e, 'LaunchOptions', with_addcont(moved_options(e, g), g))
+                vdf_set(e, 'StartDir', quote(g.start_dir()))
                 rec = state.pop(old, None)           # the artwork step may have recorded it under the new path
                 if rec and g.path not in state:
                     state[g.path] = rec
             for idx, e, want in addcont_fixes:
-                e['LaunchOptions'] = want
-                print('  a %-32s %s' % (e.get('appname', '')[:32], want))
+                vdf_set(e, 'LaunchOptions', want)
+                print('  a %-32s %s' % ((vdf_get(e, 'appname', '') or '')[:32], want))
             for idx, e in runner_fixes:
-                e['exe'] = quote(runner)
-                print('  r %-32s %s' % (e.get('appname', '')[:32], quote(runner)))
+                vdf_set(e, 'exe', quote(runner))
+                print('  r %-32s %s' % ((vdf_get(e, 'appname', '') or '')[:32], quote(runner)))
             for g in todo:
                 lo = with_addcont(quote(g.dir) + (' --keep-steam' if args.keep_steam else ''), g)
                 appid = appid_for(g.appname(args.name_suffix), quote(runner), quote(g.dir),
@@ -1771,7 +1795,7 @@ def main(argv=None):
                 forget_art(os.path.realpath(entry_game_path(e)), entry_appid(e), grid_dir, state)
             backup = '%s.bak-%s' % (vdf_path, time.strftime('%Y-%m-%d-%H%M%S'))
             shutil.copy2(vdf_path, backup)
-            top['shortcuts'] = numbered
+            vdf_set(top, 'shortcuts', numbered)
             blob = vdf_write(vdf_path, top)
             if need_self:
                 self_mark(SELF_TOOL, account)
