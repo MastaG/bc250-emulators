@@ -368,3 +368,135 @@ class SteamSyncTests(unittest.TestCase):
         r = subprocess.run(["python3", str(self.TOOL), "--help"], text=True, capture_output=True)
         self.assertIn("~/Games/PS5", r.stdout)
         self.assertIn("--prune", r.stdout)
+
+    def _rewrite_keys_pascal_case(self):
+        import collections
+        mod, entries = self.shortcuts()
+        vdf_path = str(self.cfg / "shortcuts.vdf")
+        top, entries = mod.vdf_read(vdf_path)
+        remap = {"appname": "AppName", "exe": "Exe"}
+        new_entries = collections.OrderedDict()
+        for k, e in entries.items():
+            new_entries[k] = collections.OrderedDict((remap.get(fk, fk), fv) for fk, fv in e.items())
+        top["shortcuts"] = new_entries
+        mod.vdf_write(vdf_path, top)
+
+    def test_steam_pascal_case_keys_do_not_duplicate_shortcuts(self):
+        r = self.sync("--self")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.shortcuts()[1]), 3)
+        self._rewrite_keys_pascal_case()
+        before = (self.cfg / "shortcuts.vdf").read_bytes()
+
+        r = self.sync("--self", "--ensure-self")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.shortcuts()[1]), 3)
+        self.assertEqual((self.cfg / "shortcuts.vdf").read_bytes(), before)
+
+        r = self.sync("--self")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.shortcuts()[1]), 3)
+
+        new_runner = self.tmp / "kytyps5-run-new"
+        new_runner.write_text("#!/bin/sh\n")
+        r = self.sync("--update-runner", runner=new_runner)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        _, entries = self.shortcuts()
+        self.assertEqual(len(entries), 3)
+        game_entry = entries["1"]
+        self.assertIn("Exe", game_entry)
+        self.assertNotIn("exe", game_entry)
+        self.assertEqual(game_entry["Exe"], f'"{new_runner}"')
+
+
+class LichiiSteamSyncTests(unittest.TestCase):
+    """lichii-steam-sync handles Steam's PascalCase AppName/Exe rewrites."""
+
+    TOOL = ROOT / "packages" / "lichii" / "lichii-steam-sync"
+
+    def setUp(self):
+        import tempfile
+        self.tmp = Path(tempfile.mkdtemp())
+        self.home = self.tmp / "home"
+        self.cfg = self.home / ".local/share/Steam/userdata/1234/config"
+        (self.cfg / "grid").mkdir(parents=True)
+        entry = (b"\x02appid\x00" + (0x8000_0001 - (1 << 32)).to_bytes(4, "little", signed=True)
+                 + b"\x01appname\x00Some Game\x00\x01exe\x00\"/usr/bin/true\"\x00"
+                 + b"\x01LaunchOptions\x00\x00\x00tags\x00\x08\x08")
+        (self.cfg / "shortcuts.vdf").write_bytes(b"\x00shortcuts\x00\x000\x00" + entry + b"\x08\x08")
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        for name, body in (("systemctl", "echo inactive"), ("pgrep", "exit 1")):
+            (self.bin / name).write_text(f"#!/bin/sh\n{body}\n")
+            (self.bin / name).chmod(0o755)
+        self.emu = self.tmp / "lichii"
+        self.emu.write_text("#!/bin/sh\n")
+        self.emu.chmod(0o755)
+        self.games = self.tmp / "games"
+        self.games.mkdir()
+        self.game = self.games / "Test Game.nup"
+        self.game.write_bytes(b"nup")
+        import json
+        (self.games / ".lichii-steam-sync.json").write_text(json.dumps({str(self.game): {"meta": None}}))
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp)
+
+    def sync(self, *args, emulator=None):
+        env = dict(os.environ, HOME=str(self.home), PATH=f"{self.bin}:{os.environ['PATH']}")
+        return subprocess.run(["python3", str(self.TOOL), str(self.games), "--no-collection",
+                               "--emulator", str(emulator or self.emu), *args],
+                              env=env, text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+
+    def shortcuts(self):
+        import importlib.machinery
+        import importlib.util
+        loader = importlib.machinery.SourceFileLoader("lss", str(self.TOOL))
+        spec = importlib.util.spec_from_loader("lss", loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+        top = mod.vdf_read(str(self.cfg / "shortcuts.vdf"))
+        return mod, top["shortcuts"]
+
+    def _rewrite_keys_pascal_case(self):
+        import collections
+        mod, _ = self.shortcuts()
+        vdf_path = str(self.cfg / "shortcuts.vdf")
+        top = mod.vdf_read(vdf_path)
+        remap = {"appname": "AppName", "exe": "Exe"}
+        new_entries = collections.OrderedDict()
+        for k, e in top["shortcuts"].items():
+            new_entries[k] = collections.OrderedDict((remap.get(fk, fk), fv) for fk, fv in e.items())
+        top["shortcuts"] = new_entries
+        mod.vdf_write(vdf_path, top)
+
+    def test_steam_pascal_case_keys_do_not_duplicate_shortcuts(self):
+        r = self.sync()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.shortcuts()[1]), 3)
+        self._rewrite_keys_pascal_case()
+        before = (self.cfg / "shortcuts.vdf").read_bytes()
+
+        r = self.sync("--ensure-self")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.shortcuts()[1]), 3)
+        self.assertEqual((self.cfg / "shortcuts.vdf").read_bytes(), before)
+
+        r = self.sync()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(len(self.shortcuts()[1]), 3)
+
+        new_emu_dir = self.tmp / "alt"
+        new_emu_dir.mkdir()
+        new_emu = new_emu_dir / "lichii-bc250"
+        new_emu.write_text("#!/bin/sh\n")
+        new_emu.chmod(0o755)
+        r = self.sync("--migrate", emulator=new_emu)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        _, entries = self.shortcuts()
+        self.assertEqual(len(entries), 3)
+        game_entry = entries["1"]
+        self.assertIn("Exe", game_entry)
+        self.assertNotIn("exe", game_entry)
+        self.assertEqual(game_entry["Exe"], f'"{new_emu}"')

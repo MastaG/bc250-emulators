@@ -150,6 +150,30 @@ def vdf_serialize(members):
     return bytes(out)
 
 
+def vdf_key(d, name):
+    """Existing key in VDF section d matching name case-insensitively, else name."""
+    if name in d:
+        return name
+    low = name.lower()
+    for k in d:
+        if k.lower() == low:
+            return k
+    return name
+
+
+def vdf_get(d, name, default=None):
+    return d.get(vdf_key(d, name), default)
+
+
+def vdf_set(d, name, value):
+    d[vdf_key(d, name)] = value
+
+
+def vdf_update(d, changes):
+    for k, v in changes.items():
+        vdf_set(d, k, v)
+
+
 # What Steam itself writes for a user without non-Steam shortcuts.
 EMPTY_VDF = b'\x00shortcuts\x00\x08\x08'
 
@@ -163,7 +187,7 @@ def vdf_read(path):
     top, _ = vdf_parse(data)
     if vdf_serialize(list(top.items())) + b'\x08' != data:
         raise SystemExit('%s does not round-trip, refusing to rewrite it' % path)
-    if not isinstance(top.get('shortcuts'), dict):
+    if not isinstance(vdf_get(top, 'shortcuts'), dict):
         raise SystemExit('%s has no "shortcuts" section' % path)
     return top
 
@@ -220,7 +244,7 @@ def find_shortcuts_vdf(create=True):
         for user in os.listdir(ud) if os.path.isdir(ud) else []:
             p = os.path.join(ud, user, 'config/shortcuts.vdf')
             if os.path.isfile(p):
-                n = len(vdf_read(p)['shortcuts'])
+                n = len(vdf_get(vdf_read(p), 'shortcuts'))
                 if best is None or n > best[0]:
                     best = (n, p)
     if best:
@@ -255,7 +279,7 @@ def unquote(v):
 
 
 def is_switch_shortcut(entry):
-    return bool(EMULATOR_NAME.match(os.path.basename(unquote(entry.get('exe', '')))))
+    return bool(EMULATOR_NAME.match(os.path.basename(unquote(vdf_get(entry, 'exe', '')))))
 
 
 def entry_game(entry):
@@ -263,7 +287,7 @@ def entry_game(entry):
     if not is_switch_shortcut(entry):
         return None
     try:
-        toks = shlex.split(entry.get('LaunchOptions', ''))
+        toks = shlex.split(vdf_get(entry, 'LaunchOptions', '') or '')
     except ValueError:
         return None
     for tok in toks:
@@ -790,11 +814,11 @@ def forget_self_play(vdf_path, tool):
         top = vdf_read(vdf_path)
         top = top[0] if isinstance(top, tuple) else top
         ids = set()
-        for e in top['shortcuts'].values():
+        for e in vdf_get(top, 'shortcuts', {}).values():
             if is_self_entry(e, tool):
-                ids.add(int(e.get('appid', 0)) & 0xffffffff)
-                if e.get('LastPlayTime'):
-                    e['LastPlayTime'] = 0
+                ids.add(int(vdf_get(e, 'appid', 0)) & 0xffffffff)
+                if vdf_get(e, 'LastPlayTime'):
+                    vdf_set(e, 'LastPlayTime', 0)
                     vdf_write(vdf_path, top)
         path = os.path.join(os.path.dirname(vdf_path), 'localconfig.vdf')
         if not ids or not os.path.isfile(path):
@@ -838,9 +862,9 @@ def self_exe(tool):
 
 
 def is_self_entry(entry, tool):
-    exe = entry.get('exe', '')
+    exe = vdf_get(entry, 'exe', '') or ''
     exe = exe[1:-1] if len(exe) > 1 and exe[0] == exe[-1] == '"' else exe
-    return os.path.basename(exe) == tool and SELF_OPTION in entry.get('LaunchOptions', '')
+    return os.path.basename(exe) == tool and SELF_OPTION in (vdf_get(entry, 'LaunchOptions', '') or '')
 
 
 def self_fields(tool, name):
@@ -1210,12 +1234,12 @@ def main():
         print('environment for the shortcuts: %s' % ' '.join(env))
 
     top = vdf_read(vdf)
-    entries = top['shortcuts']
+    entries = vdf_get(top, 'shortcuts')
     by_game = {}
     taken = set()
     self_k = None
     for k, e in entries.items():
-        taken.add(int(e.get('appid', 0)) & 0xffffffff)
+        taken.add(int(vdf_get(e, 'appid', 0)) & 0xffffffff)
         g = entry_game(e)
         if g:
             by_game.setdefault(g, k)
@@ -1250,7 +1274,7 @@ def main():
         if genv != list(BASE_ENV) + env:
             print('  environment: %s' % ' '.join(genv[len(BASE_ENV):]))
         k = by_game.get(g)
-        appid = (int(entries[k]['appid']) & 0xffffffff) if k else new_appid(g, taken)
+        appid = (int(vdf_get(entries[k], 'appid', 0)) & 0xffffffff) if k else new_appid(g, taken)
         sgdb = sgdb_art(key, title) if key and (a.refresh_art or not os.path.exists(
             os.path.join(grid, ART['cover'][0] % appid))) else {}
         icon = sync_art(appid, meta, sgdb, grid, a.refresh_art, dry)
@@ -1258,19 +1282,19 @@ def main():
             art_new = True
         if k:
             e = entries[k]
-            ours = os.path.realpath(unquote(e.get('exe', ''))) == os.path.realpath(emulator)
+            ours = os.path.realpath(unquote(vdf_get(e, 'exe', ''))) == os.path.realpath(emulator)
             if not ours and not a.migrate:
                 print('  shortcut: kept, it starts %s (--migrate switches it to %s)'
-                      % (unquote(e.get('exe', '')), emulator))
+                      % (unquote(vdf_get(e, 'exe', '')), emulator))
             else:
                 change = {}
-                if e.get('appname') != title:
+                if vdf_get(e, 'appname') != title:
                     change['appname'] = title
-                if icon and e.get('icon') != icon:
+                if icon and vdf_get(e, 'icon') != icon:
                     change['icon'] = icon
                 if not ours:
                     change['exe'] = '"%s"' % emulator
-                if e.get('LaunchOptions') != launch_options(g, genv):
+                if vdf_get(e, 'LaunchOptions') != launch_options(g, genv):
                     change['LaunchOptions'] = launch_options(g, genv)
                 if change:
                     update[k] = change
@@ -1287,7 +1311,7 @@ def main():
     remove = []
     for k in dead:
         text = 'game file gone: "%s" (%s) -- remove the shortcut?' % (
-            entries[k].get('appname'), entry_game(entries[k]))
+            vdf_get(entries[k], 'appname'), entry_game(entries[k]))
         if a.prune:
             print(text + '  [--prune -> yes]')
             remove.append(k)
@@ -1302,7 +1326,7 @@ def main():
     self_change = {}
     if a.add_self or (self_k is None and not os.path.exists(self_marker(SELF_TOOL, account))):
         if self_k is not None:
-            self_change = {f: v for f, v in self_set.items() if entries[self_k].get(f) != v}
+            self_change = {f: v for f, v in self_set.items() if vdf_get(entries[self_k], f) != v}
         if (self_k is None or self_change) and (a.add_self or add or update or remove or not steam_running()):
             if self_k is not None:
                 update[self_k] = dict(update.get(self_k, {}), **self_change)
@@ -1310,12 +1334,12 @@ def main():
             else:
                 add.append(self_entry(new_appid(' '.join((SELF_TOOL, SELF_OPTION, self_seed())), taken), SELF_TOOL, SELF_NAME))
                 print('- %s: shortcut new (%s %s)' % (SELF_NAME, self_set['exe'], SELF_OPTION))
-    self_ids = [int(entries[self_k].get('appid', 0)) & 0xffffffff] if self_k is not None else []
+    self_ids = [int(vdf_get(entries[self_k], 'appid', 0)) & 0xffffffff] if self_k is not None else []
 
     # Steam collection: every Lichii shortcut (new ones too), none of the removed ones.
-    drop_ids = {int(entries[k].get('appid', 0)) & 0xffffffff for k in remove}
-    keep_ids = [int(e.get('appid', 0)) & 0xffffffff for k, e in entries.items()
-                if entry_game(e) and k not in remove] + [int(e['appid']) & 0xffffffff for e in add] + self_ids
+    drop_ids = {int(vdf_get(entries[k], 'appid', 0)) & 0xffffffff for k in remove}
+    keep_ids = [int(vdf_get(e, 'appid', 0)) & 0xffffffff for k, e in entries.items()
+                if entry_game(e) and k not in remove] + [int(vdf_get(e, 'appid', 0)) & 0xffffffff for e in add] + self_ids
     coll = None
     need_coll = False
     if not a.no_collection and a.collection.strip():
@@ -1353,17 +1377,17 @@ def main():
             raise SystemExit('Steam did not stop, nothing written')
     try:
         top = vdf_read(vdf)                         # Steam may have saved it on exit
-        entries = top['shortcuts']
+        entries = vdf_get(top, 'shortcuts')
         for k, change in update.items():
             if k in entries:
-                entries[k].update(change)
+                vdf_update(entries[k], change)
         for k in remove:
             entries.pop(k, None)
         items = list(entries.values()) + add
-        top['shortcuts'] = collections.OrderedDict((str(i), e) for i, e in enumerate(items))
+        vdf_set(top, 'shortcuts', collections.OrderedDict((str(i), e) for i, e in enumerate(items)))
         if add or update or remove:
             vdf_write(vdf, top)
-            if any(is_self_entry(e, SELF_TOOL) for e in top['shortcuts'].values()):
+            if any(is_self_entry(e, SELF_TOOL) for e in vdf_get(top, 'shortcuts', {}).values()):
                 self_mark(SELF_TOOL, account)
             print('shortcuts: %d added, %d updated, %d removed' % (len(add), len(update), len(remove)))
         if need_coll:
