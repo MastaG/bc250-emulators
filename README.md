@@ -534,7 +534,7 @@ your home network, and you play it from there: a PC, a Steam Deck, or a VR heads
 - Start `kytylink` on the other PC, pick the BC-250 and type the code that its screen shows.
 
 Windows, the Steam Deck (AppImage), Steam Frame and Quest 3: take the file from
-[KytyLink's releases](https://git.positron.app/Etisare/KytyLink/releases). Its README says what has been tried so far. On a Linux PC
+[KytyLink's releases](https://github.com/erewego/KytyLink/releases). Its README says what has been tried so far. On a Linux PC
 that is not much yet, so please report what you find.
 
 This package is built from the newest commit of KytyLink's main branch, for any x86-64 PC. CI checks four times a day.
