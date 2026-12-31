@@ -48,6 +48,9 @@ jobs:
       lichii_bc250_fingerprint: ${{ steps.decide.outputs.lichii_bc250_fingerprint }}
       kytyps5_native_git_fingerprint: ${{ steps.decide.outputs.kytyps5_native_git_fingerprint }}
       helixsr_fingerprint: ${{ steps.decide.outputs.helixsr_fingerprint }}
+      kytylink_commit: ${{ steps.resolve.outputs.kytylink_commit }}
+      kytylink_pkgver: ${{ steps.resolve.outputs.kytylink_pkgver }}
+      kytylink_fingerprint: ${{ steps.decide.outputs.kytylink_fingerprint }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -66,6 +69,7 @@ jobs:
           eval "$(./scripts/resolve-lichii.sh)"
           eval "$(./scripts/resolve-lichii-bc250.sh)"
           eval "$(./scripts/resolve-kytyps5-native.sh)"
+          eval "$(./scripts/resolve-kytylink.sh)"
           {
             echo "lichii_tag=$LICHII_TAG"
             echo "lichii_build=$LICHII_BUILD"
@@ -73,10 +77,13 @@ jobs:
             echo "lichii_bc250_commit=$LICHII_BC250_COMMIT"
             echo "kyty_tag=$KYTY_TAG"
             echo "kyty_commit=$KYTY_COMMIT"
+            echo "kytylink_commit=$KYTYLINK_COMMIT"
+            echo "kytylink_pkgver=$KYTYLINK_PKGVER"
           } >> "$GITHUB_OUTPUT"
           echo "Lichii:         $LICHII_TAG ($LICHII_COMMIT)"
           echo "Lichii BC-250:  main ($LICHII_BC250_COMMIT)"
           echo "KytyPS5-Native: $KYTY_TAG ($KYTY_COMMIT)"
+          echo "KytyLink:       $KYTYLINK_TAG ($KYTYLINK_COMMIT)"
 
       - name: Decide what to build
         id: decide
@@ -85,6 +92,7 @@ jobs:
           LICHII_COMMIT: ${{ steps.resolve.outputs.lichii_commit }}
           LICHII_BC250_COMMIT: ${{ steps.resolve.outputs.lichii_bc250_commit }}
           KYTY_COMMIT: ${{ steps.resolve.outputs.kyty_commit }}
+          KYTYLINK_COMMIT: ${{ steps.resolve.outputs.kytylink_commit }}
         run: |
           set -euo pipefail
           have_release=false
@@ -108,6 +116,7 @@ jobs:
           lichii-bc250 LICHII_BC250_FINGERPRINT
           kytyps5-native-git KYTYPS5_NATIVE_GIT_FINGERPRINT
           helixsr HELIXSR_FINGERPRINT
+          kytylink KYTYLINK_FINGERPRINT
           EOF
           echo "components=${components[*]}" >> "$GITHUB_OUTPUT"
           echo "matrix=$(jq -cn '$ARGS.positional' --args "${components[@]}")" >> "$GITHUB_OUTPUT"
@@ -167,6 +176,9 @@ jobs:
           KYTY_COMMIT: ${{ needs.plan.outputs.kyty_commit }}
           KYTYPS5_NATIVE_GIT_FINGERPRINT: ${{ needs.plan.outputs.kytyps5_native_git_fingerprint }}
           HELIXSR_FINGERPRINT: ${{ needs.plan.outputs.helixsr_fingerprint }}
+          KYTYLINK_COMMIT: ${{ needs.plan.outputs.kytylink_commit }}
+          KYTYLINK_PKGVER: ${{ needs.plan.outputs.kytylink_pkgver }}
+          KYTYLINK_FINGERPRINT: ${{ needs.plan.outputs.kytylink_fingerprint }}
           PKGREL: ${{ github.run_number }}
         run: |
           set -euo pipefail
@@ -176,6 +188,7 @@ jobs:
             -e LICHII_TAG -e LICHII_BUILD -e LICHII_COMMIT -e LICHII_FINGERPRINT \
             -e LICHII_BC250_COMMIT -e LICHII_BC250_FINGERPRINT \
             -e KYTY_TAG -e KYTY_COMMIT -e KYTYPS5_NATIVE_GIT_FINGERPRINT -e HELIXSR_FINGERPRINT \
+            -e KYTYLINK_COMMIT -e KYTYLINK_PKGVER -e KYTYLINK_FINGERPRINT \
             archlinux:base-devel bash /workspace/scripts/ci-build.sh --no-database "$COMPONENT"
 
       - name: Collect the changes
@@ -333,6 +346,12 @@ jobs:
               echo "## helixsr $(value helixsr-info.env HELIXSR_PKGVER)-$(value helixsr-info.env HELIXSR_PKGREL)"
               echo
               echo "The official [HelixSR](https://github.com/lonewolf0622/HelixSR/releases) release archive, unmodified (HelixSR Freeware License), for KytyPS5-Native's HLX FSR 4."
+            fi
+            if [[ -f out/repo/kytylink-info.env ]]; then
+              echo
+              echo "## kytylink $(value kytylink-info.env KYTYLINK_PKGVER)-$(value kytylink-info.env KYTYLINK_PKGREL)"
+              echo
+              echo "[KytyLink](https://git.positron.app/Etisare/KytyLink), the app that shows and plays KytyPS5-Native's game on another PC. Not for the BC-250 itself."
             fi
           } > "$notes"
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then

@@ -1,0 +1,46 @@
+# Maintainer: MastaG
+#
+# KytyLink (https://git.positron.app/Etisare/KytyLink, by erewego, MIT): the app
+# for another device that shows and plays the game running in KytyPS5-Native.
+# The other end is in kytyps5-native-git already; this is not needed there.
+#
+# Not for the BC-250 itself: its GPU decodes the pictures wrongly (KytyLink's
+# README). So this is built for any x86-64 PC, without the BC-250 flags of the
+# other packages. Built from the newest release tag (scripts/resolve-kytylink.sh).
+#
+# CMake fetches SDL, PyroWave, libsodium, Dear ImGui and OpenXR at the versions
+# KytyLink pins, so build() needs the network. SDL is linked in and loads the
+# system's X11, Wayland and sound libraries when it runs.
+pkgname=kytylink
+_commit=@KYTYLINK_COMMIT@
+pkgver=@KYTYLINK_PKGVER@
+pkgrel=@PKGREL@
+pkgdesc="Shows and plays KytyPS5-Native's running game on another PC or a SteamVR headset (not for the BC-250 itself)"
+arch=('x86_64')
+url="https://git.positron.app/Etisare/KytyLink"
+license=('MIT AND ISC AND Zlib AND Apache-2.0')
+depends=('glibc' 'gcc-libs' 'vulkan-icd-loader' 'hicolor-icon-theme')
+makedepends=('git' 'cmake' 'ninja' 'python' 'pkgconf' 'libx11' 'libxext' 'libxrandr' 'libxcursor' 'libxi' 'libxfixes'
+             'libxss' 'libxtst' 'libxcb' 'libxkbcommon' 'wayland' 'wayland-protocols' 'mesa' 'libpulse' 'pipewire'
+             'alsa-lib' 'dbus' 'systemd-libs' 'libdecor')
+optdepends=('steam: headsets through SteamVR, and starting KytyLink from the library'
+            'libdecor: window borders on Wayland desktops without their own')
+options=('!lto' '!debug' 'strip')
+source=("kytylink::git+$url.git#commit=$_commit")
+sha256sums=('SKIP')
+
+build() {
+    # KytyLink switches -Wformat off for some of its files, and makepkg's -Werror=format-security is an error without it.
+    CFLAGS="${CFLAGS/-Wformat -Werror=format-security/}" CXXFLAGS="${CXXFLAGS/-Wformat -Werror=format-security/}"
+    cmake -S kytylink -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DCMAKE_INSTALL_LIBDIR=lib
+    cmake --build build --target kytylink
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build --component kytylink
+    install -Dm644 kytylink/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 kytylink/THIRD-PARTY.md "$pkgdir/usr/share/licenses/$pkgname/THIRD-PARTY.md"
+}

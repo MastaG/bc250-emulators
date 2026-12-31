@@ -82,6 +82,21 @@ case "$COMPONENT" in
         hash_files "$ROOT_DIR"/packages/helixsr/PKGBUILD.in "$ROOT_DIR"/scripts/build-helixsr-package.sh \
             | sha256sum | awk '{print $1}'
         ;;
+    kytylink)
+        # KytyLink's newest release tag.
+        if [[ -z "${KYTYLINK_COMMIT:-}" ]]; then
+            eval "$("$ROOT_DIR/scripts/resolve-kytylink.sh")"
+        fi
+        [[ "$KYTYLINK_COMMIT" =~ ^[0-9a-f]{40}$ ]] || {
+            printf 'ERROR: invalid KYTYLINK_COMMIT: %s\n' "$KYTYLINK_COMMIT" >&2
+            exit 1
+        }
+        {
+            printf 'kytylink-commit  %s\n' "$KYTYLINK_COMMIT"
+            hash_files "$ROOT_DIR"/packages/kytylink/PKGBUILD.in "$ROOT_DIR"/scripts/build-kytylink-package.sh \
+                "$ROOT_DIR"/scripts/resolve-kytylink.sh
+        } | sha256sum | awk '{print $1}'
+        ;;
     *)
         printf 'ERROR: unknown component: %s\n' "$COMPONENT" >&2
         exit 1

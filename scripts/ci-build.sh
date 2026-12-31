@@ -80,6 +80,13 @@ for component in "${components[@]}"; do
                 HELIXSR_FINGERPRINT="${HELIXSR_FINGERPRINT:-unknown}" \
                 /workspace/scripts/build-helixsr-package.sh || failed+=("$component")
             ;;
+        kytylink)
+            as_builder \
+                KYTYLINK_COMMIT="${KYTYLINK_COMMIT:?}" KYTYLINK_PKGVER="${KYTYLINK_PKGVER:?}" \
+                KYTYLINK_PKGREL="$PKGREL" \
+                KYTYLINK_FINGERPRINT="${KYTYLINK_FINGERPRINT:-unknown}" \
+                /workspace/scripts/build-kytylink-package.sh || failed+=("$component")
+            ;;
         *)
             printf 'ERROR: unknown component: %s\n' "$component" >&2
             failed+=("$component")

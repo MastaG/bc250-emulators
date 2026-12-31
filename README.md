@@ -26,6 +26,7 @@ sudo pacman -Syu
 sudo pacman -S lichii                # Switch 2: Lichii
 sudo pacman -S lichii-bc250          # Switch 2: the BC-250 Lichii fork (can be installed beside lichii)
 sudo pacman -S kytyps5-native-git    # PS5: KytyPS5-Native
+sudo pacman -S kytylink              # on another PC: play what runs in KytyPS5-Native from there
 ```
 
 ## Lichii (lichii)
@@ -519,6 +520,24 @@ are kept for other games and for measuring:
 | `KYTY_NATIVE_GPU_PRETOUCH=1` (`_KB=64`) | A thread pre-faults freshly mapped GPU memory views | 47% fewer page faults on game threads; no felt difference |
 | `KYTY_NATIVE_GPU_KFD_PRIORITY=0-15` | Pipe priority of the title's compute queues (default 0, as on the PS5) | 15: no change |
 | `amdgpu.bc250_fault_prefault` (kernel 0034, writable at runtime in `/sys/module/amdgpu/parameters/`) | Pages mapped per CPU fault on a GPU buffer (default 16) | 256 and 512 felt the same as 16. 512 crashes that title at startup about half the time, so keep 16 |
+
+## KytyLink (kytylink)
+
+[KytyLink](https://git.positron.app/Etisare/KytyLink) by erewego shows the PS5 game that runs on the BC-250 on another device in
+your home network, and you play it from there: a PC, a Steam Deck, or a VR headset.
+
+- **Install this package on the other PC**, one with Arch Linux or CachyOS. **Not on the BC-250**: its GPU decodes the pictures
+  wrongly. The BC-250's side is already in `kytyps5-native-git`.
+- **On the BC-250**, switch it on in Kyty's Decky plugin, or with `kytyps5-run --kytylink on`. It is off by default. A game that is
+  already running has to be started again.
+- If a firewall runs on the BC-250, open TCP port 47800 for your home network.
+- Start `kytylink` on the other PC, pick the BC-250 and type the code that its screen shows.
+
+Windows, the Steam Deck (AppImage), Steam Frame and Quest 3: take the file from
+[KytyLink's releases](https://git.positron.app/Etisare/KytyLink/releases). Its README says what has been tried so far. On a Linux PC
+that is not much yet, so please report what you find.
+
+This package is built from the newest KytyLink release, for any x86-64 PC.
 
 ## Building locally
 
