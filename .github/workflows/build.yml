@@ -157,7 +157,7 @@ jobs:
           # only its own.
           mkdir -p out/repo
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release download "$RELEASE_TAG" -D out/repo || true
+            ./scripts/publish-release.sh seed out/repo
           fi
           ls -la out/repo
           # What the release had, to tell this build's changes apart.
@@ -249,7 +249,7 @@ jobs:
           set -euo pipefail
           mkdir -p out/repo
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release download "$RELEASE_TAG" -D out/repo || true
+            ./scripts/publish-release.sh seed out/repo
           fi
 
       - name: Download the changes
@@ -359,12 +359,6 @@ jobs:
           else
             gh release edit "$RELEASE_TAG" --notes-file "$notes"
           fi
-          # Upload first, then delete what the repository no longer has, so the
-          # database never points at a package that is not there.
-          gh release upload "$RELEASE_TAG" out/repo/* --clobber
-          mapfile -t published < <(gh release view "$RELEASE_TAG" --json assets -q '.assets[].name')
-          for asset in "${published[@]}"; do
-            [[ -e "out/repo/$asset" ]] && continue
-            echo "Removing stale asset: $asset"
-            gh release delete-asset "$RELEASE_TAG" "$asset" --yes
-          done
+          # New and changed files, the database behind them, then what the
+          # repository no longer has is deleted.
+          ./scripts/publish-release.sh upload out/repo
