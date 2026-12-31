@@ -18,7 +18,8 @@ if [ "$(cat "$dst/VERSION" 2>/dev/null)" != "$want" ]; then
 	mkdir -p "$dst" || exit 1
 	# --remove-destination: a copy still running (another game) keeps its old
 	# files instead of failing with "text file busy".
-	for item in kyty_launcher kyty_emulator kytyps5-run.sh assets hlx kytyps5-decky.py decky; do
+	for item in kyty_launcher kyty_emulator kytyps5-run.sh assets hlx kytyps5-decky.py decky \
+		kytyps5-link.py kytylink-firewall.sh kytyps5-setup-progress.py kytyps5-setup-helix-dlss.sh libpyrowave-shared.so.1; do
 		[ -e "$src/$item" ] || continue
 		cp -r --remove-destination "$src/$item" "$dst/" || exit 1
 	done

@@ -42,6 +42,12 @@
 #   kytyps5-run copies a game's file to ~/.config/KytyPS5-Native/patches on its
 #   first start, every patch off but those in a shipped <title id>.xml.enabled;
 #   the in-game menu switches them.
+# - KytyLink's codec, PyroWave (Themaister, MIT), which Kyty's own build does not
+#   make (its docs/VR.md): without it KytyLink is greyed out. KytyLink itself is
+#   off until the player turns it on, in the Decky plugin or with
+#   kytyps5-run --kytylink on.
+# - QSSR runs the library that a game of the player's brings along. Only the list
+#   of the builds Kyty knows is shipped (beta/qssr), nothing of the library.
 # - Nothing on the system is changed on install, not even a new group: the
 #   kernel options, the helper service and the render group membership are
 #   the owner's choice, documented in the README ("KytyPS5-Native").
@@ -74,6 +80,8 @@ _ngx=(nvsdk_ngx.h nvsdk_ngx_defs.h nvsdk_ngx_params.h nvsdk_ngx_helpers.h)
 # Upstream's link flags already strip the binaries; the HLX helper's Winelib
 # image is left as wineg++ wrote it.
 options=('!lto' '!debug' '!strip')
+# The PyroWave that 3rdparty/pyrowave's header is from (Kyty's docs/VR.md, The library).
+_pyrowave_commit=a32b05e03d70826b19d4d11ff74fe166ed74371b
 source=("$_name::git+https://github.com/MastaG/KytyPS5-Native.git#commit=@KYTY_COMMIT@"
         'kytyps5-native-wrapper.sh'
         'kytyps5-native.desktop'
@@ -86,6 +94,7 @@ source=("$_name::git+https://github.com/MastaG/KytyPS5-Native.git#commit=@KYTY_C
         'kytyps5-run-zar-addcont.patch'
         'ps-patches::git+https://github.com/deFIATer/ps-patch-miami-complete-edition.git#branch=main'
         'vi-patch-v1.9.5.zip::https://github.com/ZiZc3/VI-Patch/releases/download/v1.9.5/PPSA38500-XML.zip'
+        "pyrowave::git+https://github.com/Themaister/pyrowave.git#commit=$_pyrowave_commit"
         "${_ngx[@]/#/https://raw.githubusercontent.com/NVIDIA/DLSS/$_ngx_commit/include/}")
 sha256sums=('SKIP'
             'SKIP'
@@ -99,6 +108,7 @@ sha256sums=('SKIP'
             'SKIP'
             'SKIP'
             '7800d8e89d6d1b92023f719580eb9c8ae842d76f32fed8d4dc4d3ffb15734529'
+            'SKIP'
             'dc38e7467cf415379c9d12ae1b6e4a494c453ed92720fb53e92aecb523e7b848'
             'ea23f33497cd274860d1c25a97644fce807dcb0037c594547203343103fad03e'
             '943bc8cc5cdae03b6303016fbad3183636f2335ae27a2d18776798c3b4efabbc'
@@ -113,6 +123,8 @@ pkgver() {
 }
 
 prepare() {
+    # PyroWave's own script fetches Granite at the commit it is made for.
+    (cd pyrowave && bash checkout_granite.sh)
     cd "$_name"
     git submodule update --init --recursive --depth 1
     # The PS5 PKG/FPKG reader's Rust Kraken decoder (3rdparty/kyty_kraken, PR #63): crates fetched here,
@@ -169,6 +181,14 @@ build() {
         return 1
     fi
 
+    # KytyLink's codec. Beside kyty_emulator, the emulator's install rules take it along with its licence.
+    cmake -S pyrowave -B build-pyrowave -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_C_COMPILER=clang \
+        -DCMAKE_CXX_COMPILER=clang++
+    cmake --build build-pyrowave
+    cp -L build-pyrowave/libpyrowave-shared.so.1 build/
+
     # The HLX helper (its own build script; 64-bit Winelib, the system's Wine).
     local hlx="$srcdir/$_name/beta/hlx-helper"
     install -d "$hlx/deps/nvngx_dlss_sdk"
@@ -201,6 +221,12 @@ package() {
         install -d "$pkgdir/usr/bin"
         ln -s "/usr/lib/$_name/kyl4conv" "$pkgdir/usr/bin/kyl4conv"
     fi
+    # KytyLink's codec, its switch and service, and its port in the firewall (which nothing here opens)
+    install -m755 "$staged/libpyrowave-shared.so.1" "$dest/"
+    install -m755 "$_name/tools/kytyps5-native/kytyps5-link.py" \
+        "$_name/tools/kytyps5-native/kytylink-firewall.sh" "$dest/"
+    # The screen with the time left while HLX DLSS is set up
+    install -m755 "$_name/tools/kytyps5-native/kytyps5-setup-progress.py" "$dest/"
     # HLX DLSS's one-time setup (kytyps5-native --setup-helix-dlss), in the fork since 2026-12-03
     if [ -f "$staged/kytyps5-setup-helix-dlss.sh" ]; then
         install -m755 "$staged/kytyps5-setup-helix-dlss.sh" "$dest/"
@@ -237,7 +263,7 @@ package() {
     ln -s "/usr/lib/$_name/tools/upscaler-scan/kyty-upscaler-scan" "$pkgdir/usr/bin/kyty-upscaler-scan"
     install -d "$pkgdir/usr/share/$_name"
     cp -r --no-preserve=ownership "$_name/beta/title-defaults" "$_name/beta/title-profiles" \
-        "$_name/beta/astro-templates" "$pkgdir/usr/share/$_name/"
+        "$_name/beta/astro-templates" "$_name/beta/qssr" "$pkgdir/usr/share/$_name/"
     # The wrappers copy the program to the user's folder when this changes.
     printf '%s-%s\n' "$pkgver" "$pkgrel" > "$dest/VERSION"
     install -d "$pkgdir/usr/share/licenses/$pkgname"

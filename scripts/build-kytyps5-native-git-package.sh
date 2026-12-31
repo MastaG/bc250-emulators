@@ -70,6 +70,8 @@ listing="$(bsdtar -tf "${packages[0]}")"
 for path in usr/lib/kytyps5-native/kyty_emulator usr/lib/kytyps5-native/kyty_launcher \
             usr/lib/kytyps5-native/kyty-lodhw usr/lib/kytyps5-native/kytyps5-run.sh \
             usr/lib/kytyps5-native/hlx/hlx_server.exe.so \
+            usr/lib/kytyps5-native/libpyrowave-shared.so.1 usr/lib/kytyps5-native/kytyps5-link.py \
+            usr/share/kytyps5-native/qssr/known-builds.json \
             usr/lib/kytyps5-native/VERSION usr/lib/kytyps5-native/assets/fonts/NotoSans-Regular.ttf \
             usr/bin/kytyps5-native usr/bin/kytyps5-steam-sync \
             usr/lib/systemd/system/kyty-lodhw.service; do
