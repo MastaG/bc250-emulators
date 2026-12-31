@@ -523,7 +523,7 @@ are kept for other games and for measuring:
 
 ## KytyLink (kytylink)
 
-[KytyLink](https://git.positron.app/Etisare/KytyLink) by erewego shows the PS5 game that runs on the BC-250 on another device in
+[KytyLink](https://github.com/erewego/KytyLink) by erewego shows the PS5 game that runs on the BC-250 on another device in
 your home network, and you play it from there: a PC, a Steam Deck, or a VR headset.
 
 - **Install this package on the other PC**, one with Arch Linux or CachyOS. **Not on the BC-250**: its GPU decodes the pictures
@@ -537,7 +537,7 @@ Windows, the Steam Deck (AppImage), Steam Frame and Quest 3: take the file from
 [KytyLink's releases](https://git.positron.app/Etisare/KytyLink/releases). Its README says what has been tried so far. On a Linux PC
 that is not much yet, so please report what you find.
 
-This package is built from the newest KytyLink release, for any x86-64 PC.
+This package is built from the newest commit of KytyLink's main branch, for any x86-64 PC. CI checks four times a day.
 
 ## Building locally
 

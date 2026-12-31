@@ -83,7 +83,7 @@ case "$COMPONENT" in
             | sha256sum | awk '{print $1}'
         ;;
     kytylink)
-        # KytyLink's newest release tag.
+        # KytyLink's main branch: a rebuild for every push there.
         if [[ -z "${KYTYLINK_COMMIT:-}" ]]; then
             eval "$("$ROOT_DIR/scripts/resolve-kytylink.sh")"
         fi

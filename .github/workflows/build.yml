@@ -83,7 +83,7 @@ jobs:
           echo "Lichii:         $LICHII_TAG ($LICHII_COMMIT)"
           echo "Lichii BC-250:  main ($LICHII_BC250_COMMIT)"
           echo "KytyPS5-Native: $KYTY_TAG ($KYTY_COMMIT)"
-          echo "KytyLink:       $KYTYLINK_TAG ($KYTYLINK_COMMIT)"
+          echo "KytyLink:       main ($KYTYLINK_COMMIT)"
 
       - name: Decide what to build
         id: decide
@@ -351,7 +351,7 @@ jobs:
               echo
               echo "## kytylink $(value kytylink-info.env KYTYLINK_PKGVER)-$(value kytylink-info.env KYTYLINK_PKGREL)"
               echo
-              echo "[KytyLink](https://git.positron.app/Etisare/KytyLink), the app that shows and plays KytyPS5-Native's game on another PC. Not for the BC-250 itself."
+              echo "[KytyLink](https://github.com/erewego/KytyLink), the app that shows and plays KytyPS5-Native's game on another PC. Not for the BC-250 itself."
             fi
           } > "$notes"
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
