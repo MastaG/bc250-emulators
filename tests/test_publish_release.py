@@ -23,7 +23,11 @@ GH = textwrap.dedent('''\
         p = pathlib.Path(a[3]); (release / p.name).unlink(missing_ok=True)
         if fails("upload"): sys.exit("HTTP 500")
         shutil.copy(p, release)
-    elif a[1] == "delete-asset": (release / a[3]).unlink()
+    elif a[1] == "delete-asset":
+        if fails("delete"): sys.exit("HTTP 500")
+        if not (release / a[3]).exists(): sys.exit("asset not found")
+        (release / a[3]).unlink()
+        if fails("after-delete"): sys.exit("HTTP 500")
     ''')
 
 
@@ -63,6 +67,22 @@ class PublishRelease(unittest.TestCase):
         (self.root / "fail-upload").write_text("9")
         self.assertNotEqual(self.run_script("upload").returncode, 0)
         self.assertEqual(self.files("release"), {"old.zst": "1", "r.db": "1"})
+
+    def test_a_delete_that_worked_in_spite_of_an_error_is_done(self):
+        self.put("release", old__zst="1", older__zst="1", r__db="1"); self.put("repo", r__db="2")
+        (self.root / "fail-after-delete").write_text("1")
+        self.assertEqual(self.run_script("upload").returncode, 0)
+        self.assertEqual(self.files("release"), {"r.db": "2"})
+
+    def test_a_delete_that_failed_is_tried_again_and_then_an_error(self):
+        self.put("release", old__zst="1", r__db="1"); self.put("repo", r__db="2")
+        (self.root / "fail-delete").write_text("2")
+        self.assertEqual(self.run_script("upload").returncode, 0)
+        self.assertEqual(self.files("release"), {"r.db": "2"})
+        self.put("release", old__zst="1")
+        (self.root / "fail-delete").write_text("9")
+        self.assertNotEqual(self.run_script("upload").returncode, 0)
+        self.assertEqual(self.files("release"), {"r.db": "2", "old.zst": "1"})
 
     def test_seed_is_whole_or_an_error(self):
         self.put("release", a__zst="1", b__zst="2")

@@ -32,6 +32,13 @@ retry() {
 
 # name<TAB>sha256:... of each asset
 list_assets() { gh release view "$RELEASE_TAG" --json assets -q '.assets[]|[.name,(.digest//"")]|@tsv' > "$assets"; }
+# GitHub can answer a delete with an error and still do it (2027-01-01: HTTP 500,
+# then "not found" four times): what the release no longer lists is deleted.
+delete_asset() {
+    gh release delete-asset "$RELEASE_TAG" "$1" --yes && return 0
+    list_assets || return 1
+    NAME="$1" awk -F '\t' '$1 == ENVIRON["NAME"] { found = 1 } END { exit found }' "$assets"
+}
 assets="$(mktemp)"
 trap 'rm -f "$assets"' EXIT
 
@@ -69,7 +76,7 @@ case "$mode" in
         for name in "${!published[@]}"; do
             [[ -e "$folder/$name" ]] && continue
             echo "Removing stale asset: $name"
-            retry gh release delete-asset "$RELEASE_TAG" "$name" --yes
+            retry delete_asset "$name"
         done
         ;;
     *) printf 'ERROR: unknown mode: %s\n' "$mode" >&2; exit 1 ;;
