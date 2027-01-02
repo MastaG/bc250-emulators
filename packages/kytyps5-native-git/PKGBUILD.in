@@ -225,6 +225,13 @@ package() {
     install -m755 "$staged/libpyrowave-shared.so.1" "$dest/"
     install -m755 "$_name/tools/kytyps5-native/kytyps5-link.py" \
         "$_name/tools/kytyps5-native/kytylink-firewall.sh" "$dest/"
+    # A crash report's call stack with the names of Kyty's own functions: the script and this build's table
+    if [ -f "$_name/tools/kytyps5-native/kytyps5-crash-names.py" ]; then
+        install -m755 "$_name/tools/kytyps5-native/kytyps5-crash-names.py" "$dest/"
+    fi
+    if [ -f "$staged/kyty_emulator.names.gz" ]; then
+        install -m644 "$staged/kyty_emulator.names.gz" "$dest/"
+    fi
     # The screen with the time left while HLX DLSS is set up
     install -m755 "$_name/tools/kytyps5-native/kytyps5-setup-progress.py" "$dest/"
     # HLX DLSS's one-time setup (kytyps5-native --setup-helix-dlss), in the fork since 2026-12-03
